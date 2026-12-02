@@ -8,14 +8,14 @@
         </div>
       </div>
 
-      <el-form :model="form" label-width="115px">
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+      <el-form :model="form" label-position="top" class="space-y-2">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-5">
           <el-form-item label="所属项目" required>
             <el-select v-model="form.projectId" class="w-full" placeholder="选择项目">
               <el-option v-for="p in projects" :key="p.id" :label="p.name" :value="p.id" />
             </el-select>
           </el-form-item>
-          <el-form-item label="任务模板">
+          <el-form-item label="任务模板（可选）">
             <el-select v-model="form.templateId" class="w-full" clearable placeholder="可选模板">
               <el-option v-for="t in templates" :key="t.id" :label="t.jobDesc" :value="t.id" />
             </el-select>
@@ -23,38 +23,38 @@
           <el-form-item label="任务名前缀">
             <el-input v-model="form.jobDescPrefix" placeholder="如 ODS_SYNC" />
           </el-form-item>
-          <el-form-item label="并发通道数">
+          <el-form-item label="并发通道数 (channel)">
             <el-input-number v-model="form.channel" :min="1" :max="64" class="!w-full" />
           </el-form-item>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 pt-2 border-t border-slate-100">
           <!-- Reader side -->
-          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
-            <div class="text-xs font-semibold text-slate-700 uppercase tracking-wide">Reader 源端配置</div>
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+            <div class="text-xs font-semibold text-slate-700 uppercase tracking-wide mb-1">Reader 源端配置</div>
             <el-form-item label="源数据源" required class="!mb-2">
-              <el-select v-model="form.readerDatasourceId" class="w-full" filterable placeholder="Oracle / PG / MySQL">
-                <el-option
-                  v-for="ds in datasources"
-                  :key="ds.id"
-                  :label="`[${ds.datasource.toUpperCase()}] ${ds.datasourceName}`"
-                  :value="ds.id"
-                />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="源 Schema" class="!mb-0">
               <div class="flex gap-2 w-full">
-                <el-input v-model="form.readerSchema" placeholder="可选，如 public / ERP" />
+                <el-select v-model="form.readerDatasourceId" class="flex-1" filterable placeholder="Oracle / PG / MySQL" @change="onReaderDsChange">
+                  <el-option
+                    v-for="ds in datasources"
+                    :key="ds.id"
+                    :label="`[${ds.datasource.toUpperCase()}] ${ds.datasourceName}`"
+                    :value="ds.id"
+                  />
+                </el-select>
                 <el-button :loading="fetchingTables" @click="fetchSourceTables">探查源表</el-button>
               </div>
+            </el-form-item>
+            <el-form-item v-if="readerHasSchema" label="源 Schema（可选）" class="!mb-0">
+              <el-input v-model="form.readerSchema" placeholder="例如：public / ERP" />
             </el-form-item>
           </div>
 
           <!-- Writer side -->
-          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
-            <div class="text-xs font-semibold text-slate-700 uppercase tracking-wide">Writer 目标端配置</div>
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+            <div class="text-xs font-semibold text-slate-700 uppercase tracking-wide mb-1">Writer 目标端配置</div>
             <el-form-item label="目标数据源" required class="!mb-2">
-              <el-select v-model="form.writerDatasourceId" class="w-full" filterable placeholder="Oracle / PG / MySQL">
+              <el-select v-model="form.writerDatasourceId" class="w-full" filterable placeholder="Oracle / PG / MySQL" @change="onWriterDsChange">
                 <el-option
                   v-for="ds in datasources"
                   :key="ds.id"
@@ -63,12 +63,12 @@
                 />
               </el-select>
             </el-form-item>
-            <div class="grid grid-cols-2 gap-2">
-              <el-form-item label="目标 Schema" class="!mb-0">
-                <el-input v-model="form.writerSchema" placeholder="可选，如 ods" />
+            <div :class="['grid gap-3', writerHasSchema ? 'grid-cols-2' : 'grid-cols-1']">
+              <el-form-item v-if="writerHasSchema" label="目标 Schema（可选）" class="!mb-0">
+                <el-input v-model="form.writerSchema" placeholder="例如：ods" />
               </el-form-item>
-              <el-form-item label="writeMode" class="!mb-0">
-                <el-select v-model="form.writeMode" filterable allow-create class="w-full">
+              <el-form-item label="写入模式 (writeMode)" class="!mb-0">
+                <el-select v-model="form.writeMode" filterable allow-create default-first-option class="w-full">
                   <el-option v-for="m in writeModes" :key="m" :label="m" :value="m" />
                 </el-select>
               </el-form-item>
@@ -76,15 +76,15 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4">
-          <el-form-item label="preSql 模板">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-x-5 pt-2">
+          <el-form-item label="Writer preSql 模板">
             <el-input v-model="form.preSqlTemplate" placeholder="例如：truncate table @table" />
           </el-form-item>
-          <el-form-item label="JVM 参数">
+          <el-form-item label="JVM 参数 (-j)">
             <el-input v-model="form.jvmParam" placeholder="-Xms1G -Xmx2G" />
           </el-form-item>
           <el-form-item label="自动探查列">
-            <el-switch v-model="form.autoFetchColumns" active-text="开启(失败退回*)" />
+            <el-switch v-model="form.autoFetchColumns" active-text="开启（失败退回 *）" />
           </el-form-item>
         </div>
       </el-form>
@@ -213,6 +213,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { buildApi, datasourceApi, projectApi, templateApi } from '@/api'
 import JsonEditor from '@/components/JsonEditor.vue'
+import { hasSchemaSupport } from '@/utils/format'
 
 const router = useRouter()
 
@@ -254,13 +255,27 @@ const form = reactive<any>({
   tableMappings: [{ readerTable: '', writerTable: '', splitPk: '', where: '', jobDesc: '' }]
 })
 
+const readerDs = computed(() => datasources.value.find((d) => d.id === form.readerDatasourceId))
 const writerDs = computed(() => datasources.value.find((d) => d.id === form.writerDatasourceId))
+const readerHasSchema = computed(() => hasSchemaSupport(readerDs.value?.datasource))
+const writerHasSchema = computed(() => hasSchemaSupport(writerDs.value?.datasource))
 const writeModes = computed(() => {
   const type = writerDs.value?.datasource
   if (type === 'mysql') return ['insert', 'replace', 'update']
   if (type === 'postgresql') return ['insert', 'update', 'copy']
   return ['insert', 'update']
 })
+
+function onReaderDsChange() {
+  if (!readerHasSchema.value) form.readerSchema = ''
+}
+
+function onWriterDsChange() {
+  if (!writerHasSchema.value) form.writerSchema = ''
+  if (!writeModes.value.includes(form.writeMode) && !String(form.writeMode).startsWith('update(')) {
+    form.writeMode = 'insert'
+  }
+}
 
 function transformName(name: string): string {
   let target = name

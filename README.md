@@ -16,7 +16,7 @@
 5. **手动试运行 & 40 天全链路日志治理**：
    - 执行器内支持手动单次触发验证任务正确性；
    - 程序全量日志 (`logs/addax-xxl-job-executor.log`)、独立报错日志 (`logs/addax-xxl-job-executor-error.log`)、XXL-JOB 执行器日志、Addax 磁盘任务日志以及数据库 `job_log` 均默认保留 **40 天**（可通过 `LOG_RETENTION_DAYS` 环境变量调整），内置每日定时清理与前端手动清理。
-6. **数据库同库兼容**：提供 `sql/addax_xxl_job_mysql.sql`（可与官方 `xxl-job-admin` 同库零表名冲突）及 `sql/addax_xxl_job_postgresql.sql` 两套脚本。
+6. **共用 MySQL 实例（同库 / 分库均可）**：提供 `sql/addax_xxl_job_mysql.sql`（可与官方 `xxl-job-admin` 共用同一 MySQL 实例，既可放在同一个库中零表名冲突，也可分库部署）及 `sql/addax_xxl_job_postgresql.sql` 两套脚本。
 
 ## 本地快速启动（开箱体验，内置 H2 内存库）
 

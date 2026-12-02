@@ -70,50 +70,57 @@
     </el-card>
 
     <!-- Create / Edit Datasource Dialog -->
-    <el-dialog v-model="dialogVisible" :title="form.id ? '编辑数据源' : '新增数据源'" width="620px">
-      <el-form :model="form" label-width="110px">
-        <el-form-item label="数据源类型" required>
-          <el-radio-group v-model="form.datasource" @change="onDbTypeChange">
-            <el-radio-button value="oracle">Oracle</el-radio-button>
-            <el-radio-button value="postgresql">PostgreSQL</el-radio-button>
-            <el-radio-button value="mysql">MySQL</el-radio-button>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item label="数据源名称" required>
-          <el-input v-model="form.datasourceName" placeholder="例如：核心ERP_Oracle生产只读库" />
-        </el-form-item>
-        <div class="grid grid-cols-2 gap-3">
-          <el-form-item label="分组">
-            <el-input v-model="form.datasourceGroup" placeholder="Default" />
+    <el-dialog v-model="dialogVisible" :title="form.id ? '编辑数据源' : '新增数据源'" width="660px">
+      <el-form :model="form" label-position="top" class="space-y-1">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-5">
+          <el-form-item label="数据源类型" required>
+            <el-radio-group v-model="form.datasource" @change="onDbTypeChange">
+              <el-radio-button value="oracle">Oracle</el-radio-button>
+              <el-radio-button value="postgresql">PostgreSQL</el-radio-button>
+              <el-radio-button value="mysql">MySQL</el-radio-button>
+            </el-radio-group>
           </el-form-item>
-          <el-form-item label="默认库/Schema">
-            <el-input v-model="form.databaseName" placeholder="可选" />
+          <el-form-item label="数据源名称" required>
+            <el-input v-model="form.datasourceName" placeholder="例如：核心ERP_Oracle生产只读库" />
           </el-form-item>
         </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-5">
+          <el-form-item label="所属分组">
+            <el-input v-model="form.datasourceGroup" placeholder="Default" />
+          </el-form-item>
+          <el-form-item v-if="hasSchemaSupport(form.datasource)" label="默认 Schema（可选）">
+            <el-input v-model="form.databaseName" placeholder="例如：public / ERP" />
+          </el-form-item>
+        </div>
+
         <el-form-item label="JDBC URL" required>
           <el-input v-model="form.jdbcUrl" placeholder="jdbc:..." />
         </el-form-item>
+
         <el-form-item label="JDBC 驱动类">
           <el-input v-model="form.jdbcDriverClass" />
         </el-form-item>
-        <div class="grid grid-cols-2 gap-3">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-5">
           <el-form-item label="用户名">
-            <el-input v-model="form.jdbcUsername" />
+            <el-input v-model="form.jdbcUsername" placeholder="数据库账号" />
           </el-form-item>
           <el-form-item label="密码">
             <el-input
               v-model="form.jdbcPassword"
               type="password"
               show-password
-              :placeholder="form.id ? '留空或保持 ****** 则不修改原密码' : '密码将采用 AES-256-GCM 加密存储'"
+              :placeholder="form.id ? '留空或保持 ****** 不修改' : '采用 AES-256-GCM 加密存储'"
             />
           </el-form-item>
         </div>
-        <el-form-item label="备注">
-          <el-input v-model="form.comments" type="textarea" :rows="2" />
+
+        <el-form-item label="备注说明">
+          <el-input v-model="form.comments" type="textarea" :rows="2" placeholder="可选，说明该数据源的业务用途" />
         </el-form-item>
 
-        <div v-if="testBanner" class="ml-[110px] mb-2">
+        <div v-if="testBanner" class="pt-1">
           <el-alert
             :type="testBanner.success ? 'success' : 'error'"
             :title="testBanner.message"
@@ -126,7 +133,7 @@
       <template #footer>
         <div class="flex items-center justify-between w-full">
           <el-button type="success" plain :loading="formTesting" @click="testFormConnection">测试连通性</el-button>
-          <div>
+          <div class="flex items-center gap-2">
             <el-button @click="dialogVisible = false">取消</el-button>
             <el-button type="primary" :loading="saving" @click="handleSave">保存</el-button>
           </div>
@@ -139,11 +146,12 @@
       <div class="space-y-4">
         <div class="flex items-center gap-2">
           <el-select
+            v-if="hasSchemaSupport(metaDs?.datasource)"
             v-model="metaSchema"
-            placeholder="选择 Schema / Database"
+            placeholder="选择 Schema"
             filterable
             allow-create
-            class="!w-52"
+            class="!w-48"
             @change="loadMetaTables"
           >
             <el-option v-for="s in metaSchemas" :key="s" :label="s" :value="s" />
@@ -183,6 +191,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { datasourceApi } from '@/api'
+import { hasSchemaSupport } from '@/utils/format'
 
 const DB_DEFAULTS: Record<string, { driver: string; url: string }> = {
   oracle: {
@@ -273,6 +282,9 @@ function openDialog(row?: any) {
 function onDbTypeChange(val: string | number | boolean | undefined) {
   const key = String(val || 'mysql')
   const def = DB_DEFAULTS[key]
+  if (!hasSchemaSupport(key)) {
+    form.databaseName = ''
+  }
   if (def && !form.id) {
     form.jdbcDriverClass = def.driver
     form.jdbcUrl = def.url
@@ -346,6 +358,12 @@ async function openMetadata(row: any) {
 
 async function loadMetaSchemas() {
   if (!metaDs.value) return
+  if (!hasSchemaSupport(metaDs.value.datasource)) {
+    metaSchemas.value = []
+    metaSchema.value = ''
+    await loadMetaTables()
+    return
+  }
   metaLoading.value = true
   try {
     const res = await datasourceApi.schemas(metaDs.value.id)

@@ -105,7 +105,7 @@ flowchart LR
 点击左侧 **单个构建**，按 4 步向导即可可视化生成任意 **Oracle / PostgreSQL / MySQL 两两组合（共 9 种组合）** 的 Addax `job_json`。
 
 ### Step 1：配置 Reader（源端）
-1. 选择 **Reader 数据源**；
+1. 选择 **Reader 数据源**（仅 **Oracle / PostgreSQL** 显示 Schema 选项，**MySQL** 自动隐藏 Schema）；
 2. 选择读取模式：
    - **表字段模式**：点击「探查」自动加载源 Schema、源表与字段列表（也支持直接手工输入表名并回车确认），可设置切分键 `splitPk`、自动主键切分 `autoPk`、`fetchSize`、`where` 过滤条件及 `preSql`；
    - **自定义 `querySql` 模式**：直接编写复杂关联查询 SQL，系统会自动互斥省略 `table`/`column`/`where`。
@@ -208,9 +208,11 @@ flowchart LR
 
 ## 11. 生产部署与常见配置说明
 
-### 同库部署（与官方 `xxl-job-admin` 共用同一个 MySQL 8）
-- 官方 `xxl-job-admin` 表前缀为 `xxl_job_*`，本项目复用 `datax-web` 表前缀为 `job_*`，**部署在同一个 MySQL 8 数据库内完全零表名冲突**；
-- 执行 [`sql/addax_xxl_job_mysql.sql`](../sql/addax_xxl_job_mysql.sql) 初始化表结构（如使用 PostgreSQL 则执行 [`sql/addax_xxl_job_postgresql.sql`](../sql/addax_xxl_job_postgresql.sql)）；
+### 共用 MySQL 实例部署（同库 / 分库均可）
+- 本平台可与官方 `xxl-job-admin` **共用同一套 MySQL 8 实例**，无需额外维护第二套数据库引擎：
+  - **同库部署**：直接导入到 `xxl_job` 库即可（`xxl-job-admin` 表前缀为 `xxl_job_*`，本项目表前缀为 `job_*`，零表名冲突）；
+  - **分库部署**：在同一 MySQL 实例中新建独立库（如 `addax_executor`）导入 [`sql/addax_xxl_job_mysql.sql`](../sql/addax_xxl_job_mysql.sql)，将 `DB_URL` 指向新库名即可，实现逻辑隔离。
+- 如需使用 PostgreSQL 16 作为后台库，可执行 [`sql/addax_xxl_job_postgresql.sql`](../sql/addax_xxl_job_postgresql.sql) 并将 `DB_URL` / `DB_DRIVER` 切换为 PostgreSQL；
 - 使用根目录 [`docker-compose.yml`](../docker-compose.yml) 可一键编排启动 MySQL 8 + `xxl-job-admin` + `addax-executor` + `addax-frontend`；
 - 生产环境务必挂载真实的 Addax 安装目录至容器 `/opt/addax`（或设置 `ADDAX_HOME`），并保持 `ADDAX_MOCK_WHEN_MISSING=false`。
 

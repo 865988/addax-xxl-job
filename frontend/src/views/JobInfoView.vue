@@ -35,47 +35,53 @@
     <el-card shadow="never">
       <el-table v-loading="loading" :data="tableData" stripe @selection-change="onSelectionChange">
         <el-table-column type="selection" width="46" />
-        <el-table-column prop="id" label="JobID" width="76" />
-        <el-table-column prop="jobDesc" label="任务名称" min-width="200" show-overflow-tooltip>
+        <el-table-column prop="id" label="JobID" width="72" />
+        <el-table-column prop="jobDesc" label="任务名称" min-width="210" show-overflow-tooltip>
           <template #default="{ row }">
-            <div class="font-semibold text-slate-800">{{ row.jobDesc }}</div>
-            <div class="text-xs text-slate-400">{{ row.projectName }} · {{ row.readerTable || 'custom querySql' }}</div>
+            <div class="font-semibold text-slate-800 truncate">{{ row.jobDesc }}</div>
+            <div class="text-xs text-slate-400 truncate">{{ row.projectName }} · {{ row.readerTable || 'custom querySql' }}</div>
           </template>
         </el-table-column>
-        <el-table-column label="同步通道 (Reader → Writer)" width="250">
+        <el-table-column label="同步通道 (Reader → Writer)" width="295">
           <template #default="{ row }">
-            <div class="flex items-center gap-1.5 font-mono text-xs">
+            <div class="flex items-center gap-1.5 font-mono text-xs whitespace-nowrap">
               <el-tag size="small" effect="plain">{{ row.readerPlugin || '?' }}</el-tag>
               <span class="text-slate-400">→</span>
               <el-tag size="small" type="success" effect="plain">{{ row.writerPlugin || '?' }}</el-tag>
             </div>
           </template>
         </el-table-column>
-        <el-table-column prop="jvmParam" label="JVM 参数" width="150" show-overflow-tooltip>
+        <el-table-column prop="jvmParam" label="JVM 参数" width="145" show-overflow-tooltip>
           <template #default="{ row }">
             <code class="text-xs text-slate-600">{{ row.jvmParam || '-' }}</code>
           </template>
         </el-table-column>
-        <el-table-column prop="lastHandleCode" label="最近校验状态" width="115">
+        <el-table-column prop="lastHandleCode" label="最近校验" width="100">
           <template #default="{ row }">
             <el-tag v-if="row.lastHandleCode === 200" type="success" size="small">通过</el-tag>
             <el-tag v-else-if="row.lastHandleCode === 500" type="danger" size="small">失败</el-tag>
             <el-tag v-else type="info" size="small">未试运行</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="updateTime" label="更新时间" width="168" />
-        <el-table-column label="操作" width="320" fixed="right">
+        <el-table-column label="更新时间" width="165">
           <template #default="{ row }">
-            <el-button link type="success" @click="openManualRun(row)">手动执行</el-button>
-            <el-button link type="primary" @click="openEditDrawer(row)">编辑 JSON</el-button>
-            <el-button link type="primary" @click="openXxlGuide(row)">XXL-JOB参数</el-button>
-            <el-button link type="info" @click="openJobLogs(row)">日志</el-button>
-            <el-button link type="warning" @click="handleClone(row.id)">克隆</el-button>
-            <el-popconfirm title="确认删除该任务吗？" @confirm="handleDelete(row.id)">
-              <template #reference>
-                <el-button link type="danger">删除</el-button>
-              </template>
-            </el-popconfirm>
+            <span class="text-xs font-mono text-slate-600">{{ formatDateTime(row.updateTime) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="340" fixed="right">
+          <template #default="{ row }">
+            <div class="flex items-center flex-nowrap gap-2.5 [&_.el-button]:!ml-0">
+              <el-button link type="success" @click="openManualRun(row)">手动执行</el-button>
+              <el-button link type="primary" @click="openEditDrawer(row)">编辑</el-button>
+              <el-button link type="primary" @click="openXxlGuide(row)">XXL-JOB参数</el-button>
+              <el-button link type="info" @click="openJobLogs(row)">日志</el-button>
+              <el-button link type="warning" @click="handleClone(row.id)">克隆</el-button>
+              <el-popconfirm title="确认删除该任务吗？" @confirm="handleDelete(row.id)">
+                <template #reference>
+                  <el-button link type="danger">删除</el-button>
+                </template>
+              </el-popconfirm>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -92,9 +98,9 @@
     </el-card>
 
     <!-- Edit / Create Job JSON Drawer -->
-    <el-drawer v-model="editDrawer" :title="editForm.id ? `编辑任务 #${editForm.id}` : '直接录入 Addax Job JSON'" size="780px">
-      <el-form :model="editForm" label-width="105px" class="space-y-2">
-        <div class="grid grid-cols-2 gap-3">
+    <el-drawer v-model="editDrawer" :title="editForm.id ? `编辑任务 #${editForm.id}` : '直接录入 Addax Job JSON'" size="800px">
+      <el-form :model="editForm" label-position="top" class="space-y-1">
+        <div class="grid grid-cols-2 gap-x-5">
           <el-form-item label="任务名称" required>
             <el-input v-model="editForm.jobDesc" />
           </el-form-item>
@@ -105,23 +111,23 @@
           </el-form-item>
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
-          <el-form-item label="动态参数(-p)">
+        <div class="grid grid-cols-2 gap-x-5">
+          <el-form-item label="动态参数 (-p)">
             <el-input v-model="editForm.replaceParam" placeholder="例如：-DbizDate=2026-12-01" />
           </el-form-item>
-          <el-form-item label="JVM 参数(-j)">
+          <el-form-item label="JVM 参数 (-j)">
             <el-input v-model="editForm.jvmParam" placeholder="-Xms1G -Xmx2G" />
           </el-form-item>
         </div>
 
-        <div class="grid grid-cols-3 gap-3">
+        <div class="grid grid-cols-3 gap-x-5">
           <el-form-item label="源表名">
             <el-input v-model="editForm.readerTable" placeholder="可选" />
           </el-form-item>
-          <el-form-item label="超时(分钟)">
+          <el-form-item label="超时时间 (分钟)">
             <el-input-number v-model="editForm.executorTimeout" :min="0" :max="1440" class="!w-full" />
           </el-form-item>
-          <el-form-item label="参考 CRON">
+          <el-form-item label="参考 Cron">
             <el-input v-model="editForm.jobCron" />
           </el-form-item>
         </div>
@@ -129,7 +135,7 @@
         <div class="pt-1">
           <JsonEditor
             v-model="editForm.jobJson"
-            height="460px"
+            height="440px"
             :title="`Job JSON · ${editForm.jobDesc || '新建'}`"
             :filename="`job_${editForm.id || 'new'}.json`"
           />
@@ -138,7 +144,7 @@
       <template #footer>
         <div class="flex items-center justify-between w-full">
           <el-button @click="validateCurrentJson">校验并格式化</el-button>
-          <div>
+          <div class="flex items-center gap-2">
             <el-button @click="editDrawer = false">取消</el-button>
             <el-button type="primary" :loading="saving" @click="handleSaveEdit">保存任务</el-button>
           </div>
@@ -147,7 +153,7 @@
     </el-drawer>
 
     <!-- Manual Run Verification Dialog -->
-    <el-dialog v-model="runDialog" :title="`手动试运行校验 · #${runTarget?.id} ${runTarget?.jobDesc || ''}`" width="700px">
+    <el-dialog v-model="runDialog" :title="`手动试运行校验 · #${runTarget?.id} ${runTarget?.jobDesc || ''}`" width="720px">
       <el-alert
         type="info"
         show-icon
@@ -155,13 +161,15 @@
         class="!mb-4"
         title="手动试运行仅用于即时验证 Addax job_json 与数据库连接是否正确；正式定时调度请在 XXL-JOB 调度中心配置。"
       />
-      <el-form :model="runForm" label-width="115px">
-        <el-form-item label="覆盖动态参数(-p)">
-          <el-input v-model="runForm.replaceParam" placeholder="留空则使用任务默认 replaceParam" />
-        </el-form-item>
-        <el-form-item label="覆盖 JVM 参数(-j)">
-          <el-input v-model="runForm.jvmParam" placeholder="留空则使用任务默认 jvmParam" />
-        </el-form-item>
+      <el-form :model="runForm" label-position="top">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-5">
+          <el-form-item label="覆盖动态参数 (-p)">
+            <el-input v-model="runForm.replaceParam" placeholder="留空则使用任务默认 replaceParam" />
+          </el-form-item>
+          <el-form-item label="覆盖 JVM 参数 (-j)">
+            <el-input v-model="runForm.jvmParam" placeholder="留空则使用任务默认 jvmParam" />
+          </el-form-item>
+        </div>
       </el-form>
 
       <div v-if="runResult" class="mt-4 space-y-2">
@@ -255,6 +263,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { jobApi, projectApi } from '@/api'
 import JsonEditor from '@/components/JsonEditor.vue'
+import { formatDateTime } from '@/utils/format'
 
 const route = useRoute()
 const router = useRouter()

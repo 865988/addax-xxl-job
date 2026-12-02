@@ -56,10 +56,18 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="processId" label="进程 PID" width="110" />
-        <el-table-column prop="triggerTime" label="开始时间" width="170" />
-        <el-table-column prop="handleTime" label="结束时间" width="170" />
-        <el-table-column prop="handleCode" label="结果" width="95">
+        <el-table-column prop="processId" label="进程 PID" width="120" />
+        <el-table-column label="开始时间" width="165">
+          <template #default="{ row }">
+            <span class="text-xs font-mono text-slate-600">{{ formatDateTime(row.triggerTime) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="结束时间" width="165">
+          <template #default="{ row }">
+            <span class="text-xs font-mono text-slate-600">{{ formatDateTime(row.handleTime) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="handleCode" label="结果" width="90">
           <template #default="{ row }">
             <el-tag v-if="row.handleCode === 200" type="success" size="small">成功</el-tag>
             <el-tag v-else-if="row.handleCode === 500" type="danger" size="small">失败</el-tag>
@@ -85,21 +93,31 @@
     </el-card>
 
     <!-- Terminal Detail Drawer -->
-    <el-drawer v-model="detailDrawer" :title="`执行日志详情 #${activeLog?.id || ''}`" size="780px">
+    <el-drawer v-model="detailDrawer" :title="`执行日志详情 #${activeLog?.id || ''}`" size="820px">
       <div v-if="activeLog" class="space-y-4">
         <el-descriptions :column="2" border size="small">
-          <el-descriptions-item label="任务 ID / 名称">#{{ activeLog.jobId }} {{ activeLog.jobDesc }}</el-descriptions-item>
-          <el-descriptions-item label="触发来源">{{ activeLog.executorAddress }}</el-descriptions-item>
-          <el-descriptions-item label="开始时间">{{ activeLog.triggerTime }}</el-descriptions-item>
-          <el-descriptions-item label="结束时间">{{ activeLog.handleTime || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="进程 PID">{{ activeLog.processId || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="执行状态">
+          <el-descriptions-item label="任务名称" label-class-name="!whitespace-nowrap !w-28">
+            #{{ activeLog.jobId }} {{ activeLog.jobDesc }}
+          </el-descriptions-item>
+          <el-descriptions-item label="触发来源" label-class-name="!whitespace-nowrap !w-28">
+            {{ activeLog.executorAddress }}
+          </el-descriptions-item>
+          <el-descriptions-item label="开始时间" label-class-name="!whitespace-nowrap !w-28">
+            <span class="font-mono">{{ formatDateTime(activeLog.triggerTime) }}</span>
+          </el-descriptions-item>
+          <el-descriptions-item label="结束时间" label-class-name="!whitespace-nowrap !w-28">
+            <span class="font-mono">{{ formatDateTime(activeLog.handleTime) }}</span>
+          </el-descriptions-item>
+          <el-descriptions-item label="进程 PID" label-class-name="!whitespace-nowrap !w-28">
+            <span class="font-mono">{{ activeLog.processId || '-' }}</span>
+          </el-descriptions-item>
+          <el-descriptions-item label="执行状态" label-class-name="!whitespace-nowrap !w-28">
             <el-tag :type="activeLog.handleCode === 200 ? 'success' : activeLog.handleCode === 500 ? 'danger' : 'info'" size="small">
               {{ activeLog.handleCode === 200 ? '成功 (200)' : activeLog.handleCode === 500 ? '失败 (500)' : '运行中' }}
             </el-tag>
           </el-descriptions-item>
-          <el-descriptions-item label="调度/命令摘要" :span="2">
-            <pre class="m-0 text-xs font-mono whitespace-pre-wrap text-slate-700">{{ activeLog.triggerMsg }}</pre>
+          <el-descriptions-item label="命令摘要" :span="2" label-class-name="!whitespace-nowrap !w-28">
+            <pre class="m-0 text-xs font-mono whitespace-pre-wrap break-all text-slate-700">{{ activeLog.triggerMsg }}</pre>
           </el-descriptions-item>
         </el-descriptions>
 
@@ -119,6 +137,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { logApi } from '@/api'
 import { useAuthStore } from '@/stores/auth'
+import { formatDateTime } from '@/utils/format'
 
 const auth = useAuthStore()
 const loading = ref(false)

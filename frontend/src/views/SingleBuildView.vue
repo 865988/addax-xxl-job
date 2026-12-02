@@ -23,9 +23,9 @@
 
     <el-card shadow="never">
       <!-- Step 0: Reader -->
-      <div v-show="step === 0" class="max-w-4xl mx-auto space-y-4">
-        <el-form :model="form" label-width="125px">
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div v-show="step === 0" class="max-w-4xl mx-auto">
+        <el-form :model="form" label-position="top" class="space-y-1">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6">
             <el-form-item label="Reader 数据源" required>
               <el-select v-model="form.readerDatasourceId" placeholder="选择源端数据源" class="w-full" filterable @change="onReaderDsChange">
                 <el-option
@@ -45,14 +45,15 @@
           </div>
 
           <template v-if="readMode === 'table'">
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <el-form-item label="源 Schema / 库">
+            <div :class="['grid grid-cols-1 gap-x-6', readerHasSchema ? 'md:grid-cols-2' : '']">
+              <el-form-item v-if="readerHasSchema" label="源 Schema">
                 <div class="flex gap-2 w-full">
                   <el-select
                     v-model="form.readerSchema"
                     placeholder="可自动探查或手工输入"
                     filterable
                     allow-create
+                    default-first-option
                     clearable
                     class="flex-1"
                     @change="loadReaderTables"
@@ -62,49 +63,51 @@
                   <el-button :loading="loadingReaderMeta" @click="loadReaderSchemas">探查</el-button>
                 </div>
               </el-form-item>
+
               <el-form-item label="源表名" required>
-                <el-select
-                  v-model="form.readerTable"
-                  placeholder="选择或直接输入源表名"
-                  filterable
-                  allow-create
-                  default-first-option
-                  class="w-full"
-                  @change="loadReaderColumns"
-                >
-                  <el-option v-for="t in readerTables" :key="t" :label="t" :value="t" />
-                </el-select>
+                <div class="flex gap-2 w-full">
+                  <el-select
+                    v-model="form.readerTable"
+                    placeholder="选择或直接输入源表名"
+                    filterable
+                    allow-create
+                    default-first-option
+                    class="flex-1"
+                    @change="loadReaderColumns"
+                  >
+                    <el-option v-for="t in readerTables" :key="t" :label="t" :value="t" />
+                  </el-select>
+                  <el-button v-if="!readerHasSchema" :loading="loadingReaderMeta" @click="loadReaderTables">探查表</el-button>
+                </div>
               </el-form-item>
             </div>
 
             <el-form-item label="源表字段">
-              <div class="w-full space-y-2">
-                <div class="flex items-center gap-2">
-                  <el-select
-                    v-model="form.readerColumns"
-                    multiple
-                    filterable
-                    allow-create
-                    default-first-option
-                    placeholder="留空则默认使用 *，或勾选/输入字段名"
-                    class="flex-1"
-                  >
-                    <el-option v-for="c in readerColumnOptions" :key="c.name" :label="`${c.name} (${c.typeName})`" :value="c.name" />
-                  </el-select>
-                  <el-button @click="selectAllReaderColumns">全选字段</el-button>
-                </div>
+              <div class="flex items-center gap-2 w-full">
+                <el-select
+                  v-model="form.readerColumns"
+                  multiple
+                  filterable
+                  allow-create
+                  default-first-option
+                  placeholder="留空则默认使用 *，或勾选/输入字段名"
+                  class="flex-1"
+                >
+                  <el-option v-for="c in readerColumnOptions" :key="c.name" :label="`${c.name} (${c.typeName})`" :value="c.name" />
+                </el-select>
+                <el-button @click="selectAllReaderColumns">全选字段</el-button>
               </div>
             </el-form-item>
 
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-x-6">
               <el-form-item label="切分键 (splitPk)">
                 <el-input v-model="form.splitPk" placeholder="例如：id（数值型主键）" />
               </el-form-item>
-              <el-form-item label="FetchSize">
+              <el-form-item label="每次拉取行数 (fetchSize)">
                 <el-input-number v-model="form.fetchSize" :min="100" :max="50000" class="!w-full" />
               </el-form-item>
-              <el-form-item label="自动主键切分">
-                <el-switch v-model="form.autoPk" />
+              <el-form-item label="自动主键切分 (autoPk)">
+                <el-switch v-model="form.autoPk" active-text="开启" inactive-text="关闭" />
               </el-form-item>
             </div>
 
@@ -124,16 +127,16 @@
             </el-form-item>
           </template>
 
-          <el-form-item label="Reader preSql">
+          <el-form-item label="Reader preSql（可选）">
             <el-input v-model="readerPreSqlText" type="textarea" :rows="2" placeholder="可选，多条 SQL 按换行分隔" />
           </el-form-item>
         </el-form>
       </div>
 
       <!-- Step 1: Writer -->
-      <div v-show="step === 1" class="max-w-4xl mx-auto space-y-4">
-        <el-form :model="form" label-width="125px">
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div v-show="step === 1" class="max-w-4xl mx-auto">
+        <el-form :model="form" label-position="top" class="space-y-1">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6">
             <el-form-item label="Writer 数据源" required>
               <el-select v-model="form.writerDatasourceId" placeholder="选择目标数据源" class="w-full" filterable @change="onWriterDsChange">
                 <el-option
@@ -144,7 +147,7 @@
                 />
               </el-select>
             </el-form-item>
-            <el-form-item label="写入模式 writeMode">
+            <el-form-item label="写入模式 (writeMode)">
               <el-select
                 v-model="form.writeMode"
                 filterable
@@ -155,20 +158,21 @@
               >
                 <el-option v-for="m in writeModeOptions" :key="m.value" :label="m.label" :value="m.value" />
               </el-select>
-              <div class="text-[11px] text-slate-400 mt-1">
+              <div class="text-xs text-slate-400 mt-1.5 leading-normal">
                 当前目标库 ({{ writerTypeLabel }}) 支持：{{ writeModeHint }}，亦可直接输入 update(pk1,pk2)
               </div>
             </el-form-item>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <el-form-item label="目标 Schema / 库">
+          <div :class="['grid grid-cols-1 gap-x-6', writerHasSchema ? 'md:grid-cols-2' : '']">
+            <el-form-item v-if="writerHasSchema" label="目标 Schema">
               <div class="flex gap-2 w-full">
                 <el-select
                   v-model="form.writerSchema"
                   placeholder="可自动探查或手工输入"
                   filterable
                   allow-create
+                  default-first-option
                   clearable
                   class="flex-1"
                   @change="loadWriterTables"
@@ -179,17 +183,20 @@
               </div>
             </el-form-item>
             <el-form-item label="目标表名" required>
-              <el-select
-                v-model="form.writerTable"
-                placeholder="选择或输入目标表名"
-                filterable
-                allow-create
-                default-first-option
-                class="w-full"
-                @change="loadWriterColumns"
-              >
-                <el-option v-for="t in writerTables" :key="t" :label="t" :value="t" />
-              </el-select>
+              <div class="flex gap-2 w-full">
+                <el-select
+                  v-model="form.writerTable"
+                  placeholder="选择或输入目标表名"
+                  filterable
+                  allow-create
+                  default-first-option
+                  class="flex-1"
+                  @change="loadWriterColumns"
+                >
+                  <el-option v-for="t in writerTables" :key="t" :label="t" :value="t" />
+                </el-select>
+                <el-button v-if="!writerHasSchema" :loading="loadingWriterMeta" @click="loadWriterTables">探查表</el-button>
+              </div>
             </el-form-item>
           </div>
 
@@ -210,31 +217,33 @@
             </div>
           </el-form-item>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <el-form-item label="Writer preSql">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6">
+            <el-form-item label="Writer preSql（写入前执行）">
               <el-input v-model="writerPreSqlText" type="textarea" :rows="3" placeholder="例如：truncate table @table 或 delete from @table（按换行分隔）" />
             </el-form-item>
-            <el-form-item label="Writer postSql">
+            <el-form-item label="Writer postSql（写入后执行）">
               <el-input v-model="writerPostSqlText" type="textarea" :rows="3" placeholder="同步完成后执行的 SQL（可选，按换行分隔）" />
             </el-form-item>
           </div>
 
-          <el-form-item label="批量提交 batchSize">
-            <el-input-number v-model="form.batchSize" :min="100" :max="20000" />
-          </el-form-item>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-x-6">
+            <el-form-item label="批量提交行数 (batchSize)">
+              <el-input-number v-model="form.batchSize" :min="100" :max="20000" class="!w-full" />
+            </el-form-item>
+          </div>
         </el-form>
       </div>
 
       <!-- Step 2: Engine & Template -->
-      <div v-show="step === 2" class="max-w-4xl mx-auto space-y-4">
-        <el-form :model="form" label-width="130px">
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div v-show="step === 2" class="max-w-4xl mx-auto">
+        <el-form :model="form" label-position="top" class="space-y-1">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6">
             <el-form-item label="所属项目" required>
               <el-select v-model="form.projectId" placeholder="选择项目" class="w-full">
                 <el-option v-for="p in projects" :key="p.id" :label="p.name" :value="p.id" />
               </el-select>
             </el-form-item>
-            <el-form-item label="复用任务模板">
+            <el-form-item label="复用任务模板（可选）">
               <el-select v-model="form.templateId" placeholder="可选，自动填充模板参数" clearable class="w-full" @change="onTemplateChange">
                 <el-option v-for="t in templates" :key="t.id" :label="t.jobDesc" :value="t.id" />
               </el-select>
@@ -245,11 +254,11 @@
             <el-input v-model="form.jobDesc" placeholder="留空将自动生成，如 oracle_orders_to_postgresql_ods_orders" />
           </el-form-item>
 
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <el-form-item label="并发通道数">
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-x-5">
+            <el-form-item label="并发通道数 (channel)">
               <el-input-number v-model="form.channel" :min="1" :max="64" class="!w-full" />
             </el-form-item>
-            <el-form-item label="限速(Byte/s)">
+            <el-form-item label="限速 (Byte/s, -1不限)">
               <el-input-number v-model="form.byteSpeed" :min="-1" class="!w-full" />
             </el-form-item>
             <el-form-item label="脏数据条数上限">
@@ -260,7 +269,7 @@
             </el-form-item>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6">
             <el-form-item label="JVM 参数 (-j)">
               <el-input v-model="form.jvmParam" placeholder="-Xms1G -Xmx2G" />
             </el-form-item>
@@ -269,7 +278,7 @@
             </el-form-item>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6">
             <el-form-item label="同步模式">
               <el-select v-model="form.incrementType" class="w-full">
                 <el-option label="全量同步" :value="0" />
@@ -277,8 +286,8 @@
                 <el-option label="时间字段增量同步" :value="2" />
               </el-select>
             </el-form-item>
-            <el-form-item label="参考 Cron">
-              <el-input v-model="form.jobCron" placeholder="0 0 2 * * ?（供 XXL-JOB 参考）" />
+            <el-form-item label="参考 Cron（供 XXL-JOB 参考）">
+              <el-input v-model="form.jobCron" placeholder="0 0 2 * * ?" />
             </el-form-item>
           </div>
         </el-form>
@@ -329,6 +338,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { buildApi, datasourceApi, jobApi, projectApi, templateApi } from '@/api'
 import JsonEditor from '@/components/JsonEditor.vue'
+import { hasSchemaSupport } from '@/utils/format'
 
 const route = useRoute()
 const router = useRouter()
@@ -391,6 +401,8 @@ const form = reactive<any>({
 
 const readerDs = computed(() => datasources.value.find((d) => d.id === form.readerDatasourceId))
 const writerDs = computed(() => datasources.value.find((d) => d.id === form.writerDatasourceId))
+const readerHasSchema = computed(() => hasSchemaSupport(readerDs.value?.datasource))
+const writerHasSchema = computed(() => hasSchemaSupport(writerDs.value?.datasource))
 const readerTypeLabel = computed(() => (readerDs.value?.datasource || 'Reader').toUpperCase())
 const writerTypeLabel = computed(() => (writerDs.value?.datasource || 'Writer').toUpperCase())
 

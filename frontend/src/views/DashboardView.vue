@@ -131,7 +131,11 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="triggerTime" label="触发时间" width="170" />
+        <el-table-column label="触发时间" width="175">
+          <template #default="{ row }">
+            <span class="font-mono text-xs text-slate-600">{{ formatDateTime(row.triggerTime) }}</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="handleCode" label="结果" width="90">
           <template #default="{ row }">
             <el-tag v-if="row.handleCode === 200" type="success" size="small">成功</el-tag>
@@ -149,6 +153,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { FolderKanban, Database, ListChecks, FileCode2, Wand2, Layers } from 'lucide-vue-next'
 import { dashboardApi } from '@/api'
+import { formatDateTime } from '@/utils/format'
 
 const router = useRouter()
 const loading = ref(false)
