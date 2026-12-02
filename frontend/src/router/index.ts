@@ -33,12 +33,6 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '数据源管理' }
       },
       {
-        path: 'templates',
-        name: 'Templates',
-        component: () => import('@/views/TemplateView.vue'),
-        meta: { title: '任务模板' }
-      },
-      {
         path: 'jobs',
         name: 'Jobs',
         component: () => import('@/views/JobInfoView.vue'),

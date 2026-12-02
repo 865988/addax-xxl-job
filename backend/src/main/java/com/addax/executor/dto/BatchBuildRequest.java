@@ -11,8 +11,6 @@ public class BatchBuildRequest {
     @NotNull(message = "请选择所属项目")
     private Integer projectId;
 
-    private Integer templateId;
-
     @NotNull(message = "请选择 Reader 数据源")
     private Long readerDatasourceId;
     private String readerSchema;

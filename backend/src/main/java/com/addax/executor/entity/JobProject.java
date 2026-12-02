@@ -33,9 +33,6 @@ public class JobProject {
     private Long jobCount;
 
     @TableField(exist = false)
-    private Long templateCount;
-
-    @TableField(exist = false)
     private Long memberCount;
 
     @TableField(exist = false)

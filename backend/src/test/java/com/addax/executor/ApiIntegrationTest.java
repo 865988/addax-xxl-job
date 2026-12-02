@@ -119,7 +119,6 @@ class ApiIntegrationTest {
                         .content(String.format("""
                                 {
                                   "projectId": %d,
-                                  "templateId": 1,
                                   "readerDatasourceId": %d,
                                   "readerSchema": "ERP",
                                   "readerTable": "T_ORDERS",
@@ -146,7 +145,6 @@ class ApiIntegrationTest {
                         .content(String.format("""
                                 {
                                   "projectId": %d,
-                                  "templateId": 1,
                                   "readerDatasourceId": %d,
                                   "readerSchema": "public",
                                   "writerDatasourceId": %d,

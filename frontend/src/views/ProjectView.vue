@@ -43,7 +43,6 @@
             </el-link>
           </template>
         </el-table-column>
-        <el-table-column prop="templateCount" label="模板数" width="85" />
         <el-table-column label="授权成员" width="100">
           <template #default="{ row }">
             <span class="text-slate-700 font-medium">{{ row.memberCount ?? 1 }} 人</span>

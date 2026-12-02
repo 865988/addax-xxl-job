@@ -4,11 +4,9 @@ import com.addax.executor.common.BusinessException;
 import com.addax.executor.common.PageResult;
 import com.addax.executor.entity.JobInfo;
 import com.addax.executor.entity.JobProject;
-import com.addax.executor.entity.JobTemplate;
 import com.addax.executor.entity.JobUser;
 import com.addax.executor.mapper.JobInfoMapper;
 import com.addax.executor.mapper.JobProjectMapper;
-import com.addax.executor.mapper.JobTemplateMapper;
 import com.addax.executor.mapper.JobUserMapper;
 import com.addax.executor.security.SecurityUtils;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -29,7 +27,6 @@ public class ProjectService {
 
     private final JobProjectMapper projectMapper;
     private final JobInfoMapper jobInfoMapper;
-    private final JobTemplateMapper templateMapper;
     private final JobUserMapper userMapper;
     private final ProjectPermissionService permissionService;
 
@@ -145,7 +142,6 @@ public class ProjectService {
         for (JobProject p : projects) {
             p.setCreatorName(userNames.getOrDefault(p.getUserId(), "admin"));
             p.setJobCount(jobInfoMapper.selectCount(new LambdaQueryWrapper<JobInfo>().eq(JobInfo::getProjectId, p.getId())));
-            p.setTemplateCount(templateMapper.selectCount(new LambdaQueryWrapper<JobTemplate>().eq(JobTemplate::getProjectId, p.getId())));
             long members = allUsers.stream().filter(u -> {
                 if ("ROLE_ADMIN".equalsIgnoreCase(AuthService.normalizeRole(u.getRole()))) {
                     return true;

@@ -8,13 +8,10 @@ import com.addax.executor.dto.ColumnMetaDto;
 import com.addax.executor.dto.SingleBuildRequest;
 import com.addax.executor.entity.JobInfo;
 import com.addax.executor.entity.JobJdbcDatasource;
-import com.addax.executor.entity.JobTemplate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -25,15 +22,12 @@ import java.util.List;
 public class JobBuildService {
 
     private final DatasourceService datasourceService;
-    private final JobTemplateService templateService;
     private final JobInfoService jobInfoService;
     private final AddaxJsonGeneratorService jsonGeneratorService;
-    private final ObjectMapper objectMapper;
 
     public String previewSingle(SingleBuildRequest request) {
         JobJdbcDatasource readerDs = datasourceService.getByIdRaw(request.getReaderDatasourceId());
         JobJdbcDatasource writerDs = datasourceService.getByIdRaw(request.getWriterDatasourceId());
-        applyTemplateDefaultsIfNeeded(request);
         return jsonGeneratorService.generateJobJson(readerDs, writerDs, request);
     }
 
@@ -44,13 +38,12 @@ public class JobBuildService {
         }
         JobJdbcDatasource readerDs = datasourceService.getByIdRaw(request.getReaderDatasourceId());
         JobJdbcDatasource writerDs = datasourceService.getByIdRaw(request.getWriterDatasourceId());
-        JobTemplate template = applyTemplateDefaultsIfNeeded(request);
 
         String jobJson = (request.getCustomJobJson() != null && !request.getCustomJobJson().isBlank())
                 ? jsonGeneratorService.validateAndFormatJson(request.getCustomJobJson())
                 : jsonGeneratorService.generateJobJson(readerDs, writerDs, request);
 
-        JobInfo info = buildJobInfoEntity(request, readerDs, writerDs, template, jobJson);
+        JobInfo info = buildJobInfoEntity(request, readerDs, writerDs, jobJson);
         return jobInfoService.create(info);
     }
 
@@ -66,7 +59,6 @@ public class JobBuildService {
     private BatchBuildResult executeBatch(BatchBuildRequest request, boolean persist) {
         JobJdbcDatasource readerDs = datasourceService.getByIdRaw(request.getReaderDatasourceId());
         JobJdbcDatasource writerDs = datasourceService.getByIdRaw(request.getWriterDatasourceId());
-        JobTemplate template = request.getTemplateId() != null ? templateService.getById(request.getTemplateId()) : null;
 
         List<BatchBuildResult.ItemResult> items = new ArrayList<>();
         int successCount = 0;
@@ -82,12 +74,12 @@ public class JobBuildService {
                 if (rTable.isBlank()) {
                     throw new BusinessException("源表名不能为空");
                 }
-                SingleBuildRequest single = toSingleRequest(request, mapping, template, rTable, wTable, desc);
+                SingleBuildRequest single = toSingleRequest(request, mapping, rTable, wTable, desc);
                 String jobJson = jsonGeneratorService.generateJobJson(readerDs, writerDs, single);
 
                 Integer savedId = null;
                 if (persist) {
-                    JobInfo saved = jobInfoService.create(buildJobInfoEntity(single, readerDs, writerDs, template, jobJson));
+                    JobInfo saved = jobInfoService.create(buildJobInfoEntity(single, readerDs, writerDs, jobJson));
                     savedId = saved.getId();
                 }
 
@@ -125,13 +117,11 @@ public class JobBuildService {
     private SingleBuildRequest toSingleRequest(
             BatchBuildRequest batch,
             BatchBuildRequest.BatchTableMapping mapping,
-            JobTemplate template,
             String readerTable,
             String writerTable,
             String desc) {
         SingleBuildRequest req = new SingleBuildRequest();
         req.setProjectId(batch.getProjectId());
-        req.setTemplateId(batch.getTemplateId());
         req.setReaderDatasourceId(batch.getReaderDatasourceId());
         req.setReaderSchema(batch.getReaderSchema());
         req.setReaderTable(readerTable);
@@ -175,51 +165,13 @@ public class JobBuildService {
         if (batch.getPostSqlTemplate() != null && !batch.getPostSqlTemplate().isBlank()) {
             req.setWriterPostSql(List.of(batch.getPostSqlTemplate().trim()));
         }
-        applyTemplateDefaults(req, template);
         return req;
-    }
-
-    private JobTemplate applyTemplateDefaultsIfNeeded(SingleBuildRequest req) {
-        if (req.getTemplateId() == null) {
-            return null;
-        }
-        JobTemplate template = templateService.getById(req.getTemplateId());
-        applyTemplateDefaults(req, template);
-        return template;
-    }
-
-    private void applyTemplateDefaults(SingleBuildRequest req, JobTemplate template) {
-        if (template == null) {
-            return;
-        }
-        if ((req.getJvmParam() == null || req.getJvmParam().isBlank()) && template.getJvmParam() != null) {
-            req.setJvmParam(template.getJvmParam());
-        }
-        if ((req.getJobCron() == null || req.getJobCron().isBlank()) && template.getJobCron() != null) {
-            req.setJobCron(template.getJobCron());
-        }
-        if (template.getJobJson() != null && !template.getJobJson().isBlank()) {
-            try {
-                JsonNode setting = objectMapper.readTree(template.getJobJson()).path("job").path("setting");
-                if (!setting.isMissingNode()) {
-                    if (req.getChannel() == null && setting.path("speed").has("channel")) {
-                        req.setChannel(setting.path("speed").path("channel").asInt(3));
-                    }
-                    if (req.getByteSpeed() == null && setting.path("speed").has("byte")) {
-                        req.setByteSpeed(setting.path("speed").path("byte").asLong(-1L));
-                    }
-                }
-            } catch (Exception ignored) {
-                // Ignore non-standard template JSON
-            }
-        }
     }
 
     private JobInfo buildJobInfoEntity(
             SingleBuildRequest req,
             JobJdbcDatasource readerDs,
             JobJdbcDatasource writerDs,
-            JobTemplate template,
             String jobJson) {
         JobInfo info = new JobInfo();
         info.setProjectId(req.getProjectId());
@@ -239,22 +191,8 @@ public class JobBuildService {
         info.setPrimaryKey(req.getPrimaryKey());
         info.setIncStartId(req.getIncStartId());
         info.setIncStartTime(req.getIncStartTime());
-
-        if (template != null) {
-            info.setJobGroup(template.getJobGroup());
-            info.setJobCron(req.getJobCron() != null && !req.getJobCron().isBlank() ? req.getJobCron() : template.getJobCron());
-            info.setAlarmEmail(template.getAlarmEmail());
-            info.setExecutorRouteStrategy(template.getExecutorRouteStrategy());
-            info.setExecutorHandler(template.getExecutorHandler());
-            info.setExecutorBlockStrategy(template.getExecutorBlockStrategy());
-            info.setExecutorTimeout(template.getExecutorTimeout());
-            info.setExecutorFailRetryCount(template.getExecutorFailRetryCount());
-            info.setGlueType(template.getGlueType());
-            info.setJvmParam(req.getJvmParam() != null && !req.getJvmParam().isBlank() ? req.getJvmParam() : template.getJvmParam());
-        } else {
-            info.setJobCron(req.getJobCron() != null && !req.getJobCron().isBlank() ? req.getJobCron() : "0 0 2 * * ?");
-            info.setJvmParam(req.getJvmParam());
-        }
+        info.setJobCron(req.getJobCron() != null && !req.getJobCron().isBlank() ? req.getJobCron() : "0 0 2 * * ?");
+        info.setJvmParam(req.getJvmParam() != null && !req.getJvmParam().isBlank() ? req.getJvmParam() : "-Xms1G -Xmx2G");
         return info;
     }
 

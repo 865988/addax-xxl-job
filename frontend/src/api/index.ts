@@ -38,15 +38,6 @@ export const datasourceApi = {
     request.post<any, ApiResponse<any[]>>(`/datasources/${id}/parse-sql-columns`, { querySql })
 }
 
-export const templateApi = {
-  page: (params: any) => request.get<any, ApiResponse<PageResult>>('/templates', { params }),
-  all: (projectId?: number) =>
-    request.get<any, ApiResponse<any[]>>('/templates/all', { params: projectId ? { projectId } : {} }),
-  create: (data: any) => request.post<any, ApiResponse<any>>('/templates', data),
-  update: (id: number, data: any) => request.put<any, ApiResponse<any>>(`/templates/${id}`, data),
-  delete: (id: number) => request.delete<any, ApiResponse<void>>(`/templates/${id}`)
-}
-
 export const jobApi = {
   page: (params: any) => request.get<any, ApiResponse<PageResult>>('/jobs', { params }),
   get: (id: number) => request.get<any, ApiResponse<any>>(`/jobs/${id}`),

@@ -4,20 +4,15 @@
       <div class="mb-4">
         <div class="text-base font-semibold text-slate-900">批量构建 Addax Job JSON 工作台</div>
         <div class="text-xs text-slate-500 mt-0.5">
-          选择源端与目标端数据源、关联项目与任务模板，一键为多张表批量生成并保存 Addax 同步任务
+          选择源端与目标端数据源及所属项目，自动套用默认引擎参数，一键为多张表批量生成并保存 Addax 同步任务
         </div>
       </div>
 
       <el-form :model="form" label-position="top" class="space-y-2">
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-5">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-x-5">
           <el-form-item label="所属项目" required>
             <el-select v-model="form.projectId" class="w-full" placeholder="选择项目">
               <el-option v-for="p in projects" :key="p.id" :label="p.name" :value="p.id" />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="任务模板（可选）">
-            <el-select v-model="form.templateId" class="w-full" clearable placeholder="可选模板">
-              <el-option v-for="t in templates" :key="t.id" :label="t.jobDesc" :value="t.id" />
             </el-select>
           </el-form-item>
           <el-form-item label="任务名前缀">
@@ -219,14 +214,13 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { buildApi, datasourceApi, projectApi, templateApi } from '@/api'
+import { buildApi, datasourceApi, projectApi } from '@/api'
 import JsonEditor from '@/components/JsonEditor.vue'
 import { hasSchemaSupport } from '@/utils/format'
 
 const router = useRouter()
 
 const projects = ref<any[]>([])
-const templates = ref<any[]>([])
 const datasources = ref<any[]>([])
 
 const fetchingTables = ref(false)
@@ -246,7 +240,6 @@ const activeItem = ref<any>(null)
 
 const form = reactive<any>({
   projectId: undefined,
-  templateId: undefined,
   readerDatasourceId: undefined,
   readerSchema: '',
   writerDatasourceId: undefined,
@@ -386,15 +379,12 @@ function previewItemJson(row: any) {
 }
 
 onMounted(async () => {
-  const [dsRes, projRes, tplRes] = await Promise.all([
+  const [dsRes, projRes] = await Promise.all([
     datasourceApi.all(),
-    projectApi.all(),
-    templateApi.all()
+    projectApi.all()
   ])
   datasources.value = dsRes.data || []
   projects.value = projRes.data || []
-  templates.value = tplRes.data || []
   if (projects.value.length > 0) form.projectId = projects.value[0].id
-  if (templates.value.length > 0) form.templateId = templates.value[0].id
 })
 </script>

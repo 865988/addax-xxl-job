@@ -35,33 +35,6 @@ CREATE TABLE IF NOT EXISTS job_jdbc_datasource (
   comments VARCHAR(1000)
 );
 
-CREATE TABLE IF NOT EXISTS job_template (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  job_group INT NOT NULL DEFAULT 1,
-  job_cron VARCHAR(128) NOT NULL DEFAULT '0 0 2 * * ?',
-  job_desc VARCHAR(255) NOT NULL,
-  add_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  update_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  user_id INT NOT NULL DEFAULT 1,
-  alarm_email VARCHAR(255),
-  executor_route_strategy VARCHAR(50) DEFAULT 'FIRST',
-  executor_handler VARCHAR(255) DEFAULT 'addaxJobHandler',
-  executor_param VARCHAR(512),
-  executor_block_strategy VARCHAR(50) DEFAULT 'SERIAL_EXECUTION',
-  executor_timeout INT NOT NULL DEFAULT 0,
-  executor_fail_retry_count INT NOT NULL DEFAULT 0,
-  glue_type VARCHAR(50) NOT NULL DEFAULT 'BEAN',
-  glue_source CLOB,
-  glue_remark VARCHAR(128),
-  glue_updatetime TIMESTAMP,
-  child_jobid VARCHAR(255),
-  trigger_last_time BIGINT NOT NULL DEFAULT 0,
-  trigger_next_time BIGINT NOT NULL DEFAULT 0,
-  job_json CLOB,
-  jvm_param VARCHAR(200) DEFAULT '-Xms1G -Xmx2G',
-  project_id INT
-);
-
 CREATE TABLE IF NOT EXISTS job_info (
   id INT AUTO_INCREMENT PRIMARY KEY,
   job_group INT NOT NULL DEFAULT 1,

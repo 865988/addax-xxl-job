@@ -9,7 +9,6 @@ import com.addax.executor.mapper.JobInfoMapper;
 import com.addax.executor.mapper.JobJdbcDatasourceMapper;
 import com.addax.executor.mapper.JobLogMapper;
 import com.addax.executor.mapper.JobProjectMapper;
-import com.addax.executor.mapper.JobTemplateMapper;
 import com.addax.executor.mapper.JobUserMapper;
 import com.addax.executor.service.LogRetentionService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -31,7 +30,6 @@ public class DashboardController {
 
     private final JobProjectMapper projectMapper;
     private final JobJdbcDatasourceMapper datasourceMapper;
-    private final JobTemplateMapper templateMapper;
     private final JobInfoMapper jobInfoMapper;
     private final JobLogMapper jobLogMapper;
     private final JobUserMapper userMapper;
@@ -53,7 +51,6 @@ public class DashboardController {
     public ApiResponse<Map<String, Object>> overview() {
         long projectCount = projectMapper.selectCount(new LambdaQueryWrapper<JobProject>().eq(JobProject::getFlag, 1));
         long datasourceCount = datasourceMapper.selectCount(new LambdaQueryWrapper<JobJdbcDatasource>().ne(JobJdbcDatasource::getStatus, 0));
-        long templateCount = templateMapper.selectCount(null);
         long jobCount = jobInfoMapper.selectCount(null);
         long userCount = userMapper.selectCount(null);
 
@@ -89,7 +86,6 @@ public class DashboardController {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("projectCount", projectCount);
         data.put("datasourceCount", datasourceCount);
-        data.put("templateCount", templateCount);
         data.put("jobCount", jobCount);
         data.put("userCount", userCount);
         data.put("successJobs", successJobs);

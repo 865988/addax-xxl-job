@@ -42,7 +42,6 @@ public class SingleBuildRequest {
 
     // --- Job metadata (for saving into job_info) ---
     private Integer projectId;
-    private Integer templateId;
     private String jobDesc;
     private String jobCron;
     private String jvmParam;

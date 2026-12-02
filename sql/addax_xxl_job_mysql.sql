@@ -58,37 +58,6 @@ CREATE TABLE IF NOT EXISTS `job_jdbc_datasource` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='JDBC数据源配置表';
 
 -- ----------------------------
--- Table: job_template (任务模板表)
--- ----------------------------
-CREATE TABLE IF NOT EXISTS `job_template` (
-  `id` int NOT NULL AUTO_INCREMENT COMMENT '主键',
-  `job_group` int NOT NULL DEFAULT 1 COMMENT '执行器分组ID',
-  `job_cron` varchar(128) NOT NULL DEFAULT '0 0 2 * * ?' COMMENT '参考CRON表达式(实际调度由XXL-JOB管理)',
-  `job_desc` varchar(255) NOT NULL COMMENT '模板名称/描述',
-  `add_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-  `user_id` int NOT NULL DEFAULT 1 COMMENT '维护用户ID',
-  `alarm_email` varchar(255) DEFAULT NULL COMMENT '报警邮件',
-  `executor_route_strategy` varchar(50) DEFAULT 'FIRST' COMMENT '执行器路由策略',
-  `executor_handler` varchar(255) DEFAULT 'addaxJobHandler' COMMENT '执行器任务Handler',
-  `executor_param` varchar(512) DEFAULT NULL COMMENT '默认执行器参数',
-  `executor_block_strategy` varchar(50) DEFAULT 'SERIAL_EXECUTION' COMMENT '阻塞处理策略',
-  `executor_timeout` int NOT NULL DEFAULT 0 COMMENT '超时时间(分钟)',
-  `executor_fail_retry_count` int NOT NULL DEFAULT 0 COMMENT '失败重试次数',
-  `glue_type` varchar(50) NOT NULL DEFAULT 'BEAN' COMMENT 'GLUE类型',
-  `glue_source` mediumtext COMMENT 'GLUE源码',
-  `glue_remark` varchar(128) DEFAULT NULL COMMENT 'GLUE备注',
-  `glue_updatetime` datetime DEFAULT NULL COMMENT 'GLUE更新时间',
-  `child_jobid` varchar(255) DEFAULT NULL COMMENT '子任务ID',
-  `trigger_last_time` bigint NOT NULL DEFAULT 0 COMMENT '上次调度时间',
-  `trigger_next_time` bigint NOT NULL DEFAULT 0 COMMENT '下次调度时间',
-  `job_json` mediumtext COMMENT 'Addax 默认 setting/job 模板 JSON',
-  `jvm_param` varchar(200) DEFAULT '-Xms1G -Xmx2G' COMMENT '默认JVM参数',
-  `project_id` int DEFAULT NULL COMMENT '所属项目ID',
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='任务模板表';
-
--- ----------------------------
 -- Table: job_info (Addax Job JSON 任务表)
 -- ----------------------------
 CREATE TABLE IF NOT EXISTS `job_info` (
@@ -167,18 +136,5 @@ VALUES (1, 'admin', '$2a$10$2KCqRbra0Yn2TwvkZxtfLuWuUP5KyCWsljO/ci5pLD27pqR3TV1v
 
 INSERT IGNORE INTO `job_project` (`id`, `name`, `description`, `user_id`, `flag`)
 VALUES (1, '默认数据同步项目', '用于归类核心业务库之间的 Addax 数据同步任务', 1, 1);
-
-INSERT IGNORE INTO `job_template` (
-  `id`, `job_group`, `job_cron`, `job_desc`, `user_id`,
-  `executor_route_strategy`, `executor_handler`, `executor_block_strategy`,
-  `executor_timeout`, `executor_fail_retry_count`, `glue_type`,
-  `job_json`, `jvm_param`, `project_id`
-) VALUES (
-  1, 1, '0 0 2 * * ?', '标准全量覆盖模板(3通道)', 1,
-  'FIRST', 'addaxJobHandler', 'SERIAL_EXECUTION',
-  30, 1, 'BEAN',
-  '{"job":{"setting":{"speed":{"channel":3,"byte":-1},"errorLimit":{"record":0,"percentage":0.02}}}}',
-  '-Xms1G -Xmx2G', 1
-);
 
 SET FOREIGN_KEY_CHECKS = 1;

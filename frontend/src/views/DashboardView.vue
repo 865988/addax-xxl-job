@@ -50,7 +50,7 @@
               <span class="font-semibold text-slate-900">批量构建工作台</span>
             </div>
             <p class="text-xs text-slate-600 leading-relaxed m-0">
-              基于任务模板一次性为多张表批量生成 Addax job_json 并入库，支持表名大小写/前后缀批量映射。
+              一次性为多张表批量生成 Addax job_json 并入库，自动套用默认引擎参数，支持表名大小写/前后缀批量映射。
             </p>
           </div>
         </div>
@@ -151,7 +151,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { FolderKanban, Database, ListChecks, FileCode2, Wand2, Layers } from 'lucide-vue-next'
+import { FolderKanban, Database, ListChecks, ScrollText, Wand2, Layers } from 'lucide-vue-next'
 import { dashboardApi } from '@/api'
 import { formatDateTime } from '@/utils/format'
 
@@ -188,13 +188,13 @@ const kpis = computed(() => [
     to: '/jobs'
   },
   {
-    label: '任务模板',
-    value: overview.value.templateCount ?? 0,
-    sub: '标准化构建复用模板',
-    icon: FileCode2,
+    label: '执行日志',
+    value: overview.value.logRetention?.totalDbLogs ?? 0,
+    sub: '程序报错与任务日志保留 40 天',
+    icon: ScrollText,
     bg: 'bg-slate-100',
     color: 'text-slate-700',
-    to: '/templates'
+    to: '/logs'
   }
 ])
 
