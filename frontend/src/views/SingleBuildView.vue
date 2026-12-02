@@ -68,6 +68,7 @@
                   placeholder="选择或直接输入源表名"
                   filterable
                   allow-create
+                  default-first-option
                   class="w-full"
                   @change="loadReaderColumns"
                 >
@@ -183,6 +184,7 @@
                 placeholder="选择或输入目标表名"
                 filterable
                 allow-create
+                default-first-option
                 class="w-full"
                 @change="loadWriterColumns"
               >

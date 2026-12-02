@@ -2,6 +2,8 @@
 
 基于 **Spring Boot 4.2.0 (Java 21) + MyBatis-Plus 3.5 + XXL-JOB 3.5.0 + Vue 3 (TypeScript + Element Plus + Tailwind CSS + Monaco Editor)** 构建的前后端分离 Addax 执行器与可视化管理平台，复用 [`datax_web.sql`](https://raw.githubusercontent.com/WeiYe-Jing/datax-web/refs/heads/master/bin/db/datax_web.sql) 核心表设计。
 
+> 📘 **完整图文使用手册（含 15 张真实系统界面截图）**：请查阅 [**docs/USER_MANUAL.md**](docs/USER_MANUAL.md)
+
 ## 核心特性
 
 1. **标准 XXL-JOB 执行器**：注册到外部 `xxl-job-admin`，提供 `@XxlJob("addaxJobHandler")` 接收任务参数（`jobId` 或 JSON 参数）执行 Addax；所有定时调度规则、分片与路由由外部 XXL-JOB 负责。
