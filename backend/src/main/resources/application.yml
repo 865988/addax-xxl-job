@@ -1,0 +1,58 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: addax-xxl-job-executor
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+
+# XXL-JOB Executor Configuration
+xxl:
+  job:
+    enabled: ${XXL_JOB_ENABLED:false}
+    admin:
+      addresses: ${XXL_JOB_ADMIN_ADDRESSES:http://127.0.0.1:8081/xxl-job-admin}
+    access-token: ${XXL_JOB_ACCESS_TOKEN:default_token}
+    executor:
+      appname: ${XXL_JOB_EXECUTOR_APPNAME:addax-executor}
+      address: ${XXL_JOB_EXECUTOR_ADDRESS:}
+      ip: ${XXL_JOB_EXECUTOR_IP:}
+      port: ${XXL_JOB_EXECUTOR_PORT:9999}
+      logpath: ${XXL_JOB_EXECUTOR_LOGPATH:./logs/xxl-job/jobhandler}
+      logretentiondays: ${LOG_RETENTION_DAYS:40}
+
+# Addax Runtime Configuration
+addax:
+  home: ${ADDAX_HOME:/opt/addax}
+  bin-script: ${ADDAX_BIN_SCRIPT:}
+  temp-dir: ${ADDAX_TEMP_DIR:./logs/addax/tmp}
+  log-dir: ${ADDAX_LOG_DIR:./logs/addax}
+  default-jvm-param: ${ADDAX_DEFAULT_JVM:-Xms1G -Xmx2G}
+  default-timeout-minutes: ${ADDAX_DEFAULT_TIMEOUT_MINUTES:60}
+  mock-when-missing: ${ADDAX_MOCK_WHEN_MISSING:false}
+
+# Application Security & Log Retention (Default 40 Days)
+app:
+  jwt:
+    secret: ${APP_JWT_SECRET:AddaxXxlJobExecutorSuperSecureJwtSecretKey2026ChangeInProd!}
+    expiration-ms: ${APP_JWT_EXPIRATION_MS:86400000}
+  crypto:
+    aes-key: ${APP_AES_KEY:AddaxDataSourceAes256SecretKey!!}
+  log:
+    retention-days: ${LOG_RETENTION_DAYS:40}
+    cleanup-cron: ${LOG_CLEANUP_CRON:0 30 2 * * ?}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
