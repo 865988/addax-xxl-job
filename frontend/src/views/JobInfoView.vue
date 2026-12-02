@@ -16,6 +16,14 @@
         </div>
 
         <div class="flex items-center gap-2">
+          <el-button
+            v-if="selectedIds.length > 0"
+            type="warning"
+            plain
+            @click="openChangeProjectDialog(selectedIds)"
+          >
+            调整项目 ({{ selectedIds.length }})
+          </el-button>
           <el-popconfirm
             v-if="selectedIds.length > 0"
             :title="`确认批量删除选中的 ${selectedIds.length} 个任务吗？`"
@@ -35,14 +43,21 @@
     <el-card shadow="never">
       <el-table v-loading="loading" :data="tableData" stripe @selection-change="onSelectionChange">
         <el-table-column type="selection" width="46" />
-        <el-table-column prop="id" label="JobID" width="72" />
-        <el-table-column prop="jobDesc" label="任务名称" min-width="210" show-overflow-tooltip>
+        <el-table-column prop="id" label="JobID" width="70" />
+        <el-table-column prop="jobDesc" label="任务名称" min-width="200" show-overflow-tooltip>
           <template #default="{ row }">
             <div class="font-semibold text-slate-800 truncate">{{ row.jobDesc }}</div>
-            <div class="text-xs text-slate-400 truncate">{{ row.projectName }} · {{ row.readerTable || 'custom querySql' }}</div>
+            <div class="text-xs text-slate-400 truncate">{{ row.readerTable || 'custom querySql' }}</div>
           </template>
         </el-table-column>
-        <el-table-column label="同步通道 (Reader → Writer)" width="295">
+        <el-table-column label="归属项目" width="160" show-overflow-tooltip>
+          <template #default="{ row }">
+            <el-tag size="small" type="info" effect="plain" class="cursor-pointer" @click="openChangeProjectDialog([row.id], row.projectId)">
+              {{ row.projectName || '未分配' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="同步通道 (Reader → Writer)" width="285">
           <template #default="{ row }">
             <div class="flex items-center gap-1.5 font-mono text-xs whitespace-nowrap">
               <el-tag size="small" effect="plain">{{ row.readerPlugin || '?' }}</el-tag>
@@ -51,29 +66,25 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column prop="jvmParam" label="JVM 参数" width="145" show-overflow-tooltip>
-          <template #default="{ row }">
-            <code class="text-xs text-slate-600">{{ row.jvmParam || '-' }}</code>
-          </template>
-        </el-table-column>
-        <el-table-column prop="lastHandleCode" label="最近校验" width="100">
+        <el-table-column prop="lastHandleCode" label="最近校验" width="95">
           <template #default="{ row }">
             <el-tag v-if="row.lastHandleCode === 200" type="success" size="small">通过</el-tag>
             <el-tag v-else-if="row.lastHandleCode === 500" type="danger" size="small">失败</el-tag>
             <el-tag v-else type="info" size="small">未试运行</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="更新时间" width="165">
+        <el-table-column label="更新时间" width="160">
           <template #default="{ row }">
             <span class="text-xs font-mono text-slate-600">{{ formatDateTime(row.updateTime) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="340" fixed="right">
+        <el-table-column label="操作" width="385" fixed="right">
           <template #default="{ row }">
-            <div class="flex items-center flex-nowrap gap-2.5 [&_.el-button]:!ml-0">
+            <div class="flex items-center flex-nowrap gap-2 [&_.el-button]:!ml-0">
               <el-button link type="success" @click="openManualRun(row)">手动执行</el-button>
               <el-button link type="primary" @click="openEditDrawer(row)">编辑</el-button>
-              <el-button link type="primary" @click="openXxlGuide(row)">XXL-JOB参数</el-button>
+              <el-button link type="primary" @click="openChangeProjectDialog([row.id], row.projectId)">改项目</el-button>
+              <el-button link type="primary" @click="openXxlGuide(row)">XXL-JOB</el-button>
               <el-button link type="info" @click="openJobLogs(row)">日志</el-button>
               <el-button link type="warning" @click="handleClone(row.id)">克隆</el-button>
               <el-popconfirm title="确认删除该任务吗？" @confirm="handleDelete(row.id)">
@@ -254,6 +265,24 @@
         <div class="terminal-log rounded-lg p-3.5 max-h-96 overflow-y-auto">{{ selectedLog.handleMsg || '(无输出)' }}</div>
       </div>
     </el-drawer>
+
+    <!-- Change Project Ownership Dialog -->
+    <el-dialog v-model="changeProjectDialog" title="修改任务归属项目" width="460px">
+      <el-form label-position="top">
+        <div class="text-xs text-slate-500 mb-3">
+          当前已选择 <strong>{{ changeProjectJobIds.length }}</strong> 个任务，迁移后对应项目的授权成员即可查看与运维。
+        </div>
+        <el-form-item label="目标归属项目" required>
+          <el-select v-model="changeProjectTargetId" placeholder="请选择目标项目" class="w-full" filterable>
+            <el-option v-for="p in projects" :key="p.id" :label="p.name" :value="p.id" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="changeProjectDialog = false">取消</el-button>
+        <el-button type="primary" :loading="changingProject" @click="confirmChangeProject">确认调整</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -316,6 +345,34 @@ const logsLoading = ref(false)
 const logTarget = ref<any>(null)
 const jobLogs = ref<any[]>([])
 const selectedLog = ref<any>(null)
+
+const changeProjectDialog = ref(false)
+const changingProject = ref(false)
+const changeProjectJobIds = ref<number[]>([])
+const changeProjectTargetId = ref<number | undefined>(undefined)
+
+function openChangeProjectDialog(ids: number[], currentProjectId?: number) {
+  changeProjectJobIds.value = [...ids]
+  changeProjectTargetId.value = currentProjectId || projects.value[0]?.id
+  changeProjectDialog.value = true
+}
+
+async function confirmChangeProject() {
+  if (!changeProjectTargetId.value) {
+    ElMessage.warning('请选择目标归属项目')
+    return
+  }
+  changingProject.value = true
+  try {
+    await jobApi.batchChangeProject(changeProjectJobIds.value, changeProjectTargetId.value)
+    ElMessage.success('任务归属项目已更新')
+    changeProjectDialog.value = false
+    selectedIds.value = []
+    loadData()
+  } finally {
+    changingProject.value = false
+  }
+}
 
 async function loadData() {
   loading.value = true

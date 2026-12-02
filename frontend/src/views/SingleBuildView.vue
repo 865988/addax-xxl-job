@@ -27,6 +27,20 @@
       <!-- ==================== STEP 1: READER ==================== -->
       <div v-show="step === 0" class="max-w-5xl mx-auto">
         <el-form :model="form" label-position="top" class="space-y-2">
+          <!-- Mandatory Project Ownership Bar -->
+          <div class="p-4 rounded-xl bg-blue-50/70 border border-blue-200/80 grid grid-cols-1 md:grid-cols-12 gap-x-5 items-center mb-2">
+            <div class="md:col-span-5">
+              <el-form-item label="归属项目（必选，决定该 job_json 的项目归属与可见权限）" required class="!mb-0">
+                <el-select v-model="form.projectId" placeholder="请先选择任务所属项目" class="w-full" filterable>
+                  <el-option v-for="p in projects" :key="p.id" :label="p.name" :value="p.id" />
+                </el-select>
+              </el-form-item>
+            </div>
+            <div class="md:col-span-7 text-xs text-blue-900/80 leading-relaxed pt-2 md:pt-5">
+              每个构建生成的 <code class="px-1 py-0.5 bg-white rounded border border-blue-200">job_json</code> 都必须归属于指定项目；保存后亦可在「Job JSON 管理」中随时调整项目归属。
+            </div>
+          </div>
+
           <div class="grid grid-cols-1 md:grid-cols-3 gap-x-5">
             <el-form-item label="数据库源" required>
               <el-select
@@ -511,7 +525,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { buildApi, datasourceApi, jobApi, projectApi } from '@/api'
 import JsonEditor from '@/components/JsonEditor.vue'
@@ -523,6 +537,7 @@ interface FieldItem {
   primaryKey?: boolean
 }
 
+const route = useRoute()
 const router = useRouter()
 
 const step = ref(0)
@@ -946,6 +961,7 @@ async function onWriterTableChange() {
 // Stepper transitions
 function nextStep() {
   if (step.value === 0) {
+    if (!form.projectId) return ElMessage.warning('请先选择任务归属项目')
     if (!form.readerDatasourceId) return ElMessage.warning('请选择 Reader 数据库源')
     if (!form.readerTable && !form.querySql?.trim()) return ElMessage.warning('请选择数据库表名或填写 SQL 语句')
     step.value = 1
@@ -1046,7 +1062,10 @@ onMounted(async () => {
   const [dsRes, projRes] = await Promise.all([datasourceApi.all(), projectApi.all()])
   datasources.value = dsRes.data || []
   projects.value = projRes.data || []
-  if (projects.value.length > 0 && !form.projectId) {
+  const qProj = route.query.projectId ? Number(route.query.projectId) : undefined
+  if (qProj && projects.value.some((p) => p.id === qProj)) {
+    form.projectId = qProj
+  } else if (projects.value.length > 0 && !form.projectId) {
     form.projectId = projects.value[0].id
   }
 })

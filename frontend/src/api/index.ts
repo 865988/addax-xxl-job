@@ -55,6 +55,8 @@ export const jobApi = {
   clone: (id: number) => request.post<any, ApiResponse<any>>(`/jobs/${id}/clone`),
   delete: (id: number) => request.delete<any, ApiResponse<void>>(`/jobs/${id}`),
   batchDelete: (ids: number[]) => request.post<any, ApiResponse<void>>('/jobs/batch-delete', ids),
+  batchChangeProject: (jobIds: number[], projectId: number) =>
+    request.post<any, ApiResponse<{ updated: number }>>('/jobs/batch-project', { jobIds, projectId }),
   validateJson: (jobJson: string) =>
     request.post<any, ApiResponse<string>>('/jobs/validate-json', { jobJson }),
   manualRun: (id: number, data?: { replaceParam?: string; jvmParam?: string }) =>

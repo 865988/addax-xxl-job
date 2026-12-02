@@ -44,11 +44,13 @@ public class UserService {
         if (exists > 0) {
             throw new BusinessException("用户名已存在: " + input.getUsername());
         }
+        String role = AuthService.normalizeRole(input.getRole());
+        String normalizedPerm = validateAndNormalizePermission(role, input.getPermission());
         JobUser entity = new JobUser();
         entity.setUsername(input.getUsername().trim());
         entity.setPassword(passwordEncoder.encode(input.getPassword()));
-        entity.setRole(AuthService.normalizeRole(input.getRole()));
-        entity.setPermission(input.getPermission());
+        entity.setRole(role);
+        entity.setPermission(normalizedPerm);
         userMapper.insert(entity);
         entity.setPassword(null);
         return entity;
@@ -69,10 +71,11 @@ public class UserService {
             }
             existing.setUsername(input.getUsername().trim());
         }
-        if (input.getRole() != null && !input.getRole().isBlank()) {
-            existing.setRole(AuthService.normalizeRole(input.getRole()));
-        }
-        existing.setPermission(input.getPermission());
+        String role = (input.getRole() != null && !input.getRole().isBlank())
+                ? AuthService.normalizeRole(input.getRole())
+                : AuthService.normalizeRole(existing.getRole());
+        existing.setRole(role);
+        existing.setPermission(validateAndNormalizePermission(role, input.getPermission()));
         if (input.getPassword() != null && !input.getPassword().isBlank()) {
             if (input.getPassword().length() < 6) {
                 throw new BusinessException("密码长度不能少于 6 位");
@@ -82,6 +85,17 @@ public class UserService {
         userMapper.updateById(existing);
         existing.setPassword(null);
         return existing;
+    }
+
+    private String validateAndNormalizePermission(String role, String permission) {
+        if ("ROLE_ADMIN".equalsIgnoreCase(role)) {
+            return null;
+        }
+        var ids = ProjectPermissionService.parsePermissionIds(permission);
+        if (ids.isEmpty()) {
+            throw new BusinessException("普通用户必须至少分配 1 个所属项目权限");
+        }
+        return ids.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(","));
     }
 
     public void resetPassword(Integer id, String newPassword) {

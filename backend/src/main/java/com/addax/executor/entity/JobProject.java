@@ -36,5 +36,8 @@ public class JobProject {
     private Long templateCount;
 
     @TableField(exist = false)
+    private Long memberCount;
+
+    @TableField(exist = false)
     private String creatorName;
 }

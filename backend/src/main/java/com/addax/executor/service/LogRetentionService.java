@@ -2,7 +2,9 @@ package com.addax.executor.service;
 
 import com.addax.executor.addax.AddaxProperties;
 import com.addax.executor.common.PageResult;
+import com.addax.executor.entity.JobInfo;
 import com.addax.executor.entity.JobLog;
+import com.addax.executor.mapper.JobInfoMapper;
 import com.addax.executor.mapper.JobLogMapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -23,6 +25,9 @@ import java.nio.file.Paths;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
@@ -36,7 +41,9 @@ import java.util.stream.Stream;
 public class LogRetentionService {
 
     private final JobLogMapper jobLogMapper;
+    private final JobInfoMapper jobInfoMapper;
     private final AddaxProperties addaxProperties;
+    private final ProjectPermissionService permissionService;
 
     @Value("${app.log.retention-days:40}")
     private int retentionDays;
@@ -68,7 +75,25 @@ public class LogRetentionService {
     }
 
     public PageResult<JobLog> pageLogs(int page, int size, Integer jobId, Integer handleCode, String source) {
+        Set<Integer> allowedProjects = permissionService.allowedProjectIds();
+        List<Integer> allowedJobIds = null;
+        if (allowedProjects != null) {
+            if (allowedProjects.isEmpty()) {
+                return new PageResult<>(Collections.emptyList(), 0, page, size);
+            }
+            allowedJobIds = jobInfoMapper.selectList(new LambdaQueryWrapper<JobInfo>()
+                            .select(JobInfo::getId)
+                            .in(JobInfo::getProjectId, allowedProjects))
+                    .stream().map(JobInfo::getId).toList();
+            if (allowedJobIds.isEmpty()) {
+                return new PageResult<>(Collections.emptyList(), 0, page, size);
+            }
+        }
+
         LambdaQueryWrapper<JobLog> qw = new LambdaQueryWrapper<>();
+        if (allowedJobIds != null) {
+            qw.in(JobLog::getJobId, allowedJobIds);
+        }
         if (jobId != null) {
             qw.eq(JobLog::getJobId, jobId);
         }

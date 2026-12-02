@@ -14,8 +14,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -25,9 +27,23 @@ public class JobInfoService {
     private final JobInfoMapper jobInfoMapper;
     private final JobProjectMapper projectMapper;
     private final AddaxJsonGeneratorService jsonGeneratorService;
+    private final ProjectPermissionService permissionService;
 
     public PageResult<JobInfo> page(int page, int size, Integer projectId, String keyword, Integer lastHandleCode) {
+        Set<Integer> allowed = permissionService.allowedProjectIds();
+        if (allowed != null) {
+            if (allowed.isEmpty()) {
+                return new PageResult<>(Collections.emptyList(), 0, page, size);
+            }
+            if (projectId != null && !allowed.contains(projectId)) {
+                return new PageResult<>(Collections.emptyList(), 0, page, size);
+            }
+        }
+
         LambdaQueryWrapper<JobInfo> qw = new LambdaQueryWrapper<>();
+        if (allowed != null) {
+            qw.in(JobInfo::getProjectId, allowed);
+        }
         if (projectId != null) {
             qw.eq(JobInfo::getProjectId, projectId);
         }
@@ -49,6 +65,9 @@ public class JobInfoService {
         if (job == null) {
             throw new BusinessException(404, "任务不存在: ID=" + id);
         }
+        if (job.getProjectId() != null) {
+            permissionService.assertCanAccessProject(job.getProjectId());
+        }
         enrich(List.of(job));
         return job;
     }
@@ -56,6 +75,14 @@ public class JobInfoService {
     public JobInfo create(JobInfo input) {
         if (input.getJobDesc() == null || input.getJobDesc().isBlank()) {
             throw new BusinessException("任务名称不能为空");
+        }
+        if (input.getProjectId() == null) {
+            throw new BusinessException("必须为任务指定所属项目");
+        }
+        permissionService.assertCanAccessProject(input.getProjectId());
+        JobProject project = projectMapper.selectById(input.getProjectId());
+        if (project == null || !Integer.valueOf(1).equals(project.getFlag())) {
+            throw new BusinessException("所选项目不存在或已停用");
         }
         String formattedJson = jsonGeneratorService.validateAndFormatJson(input.getJobJson());
 
@@ -101,14 +128,22 @@ public class JobInfoService {
         if (existing == null) {
             throw new BusinessException(404, "任务不存在: ID=" + id);
         }
+        if (existing.getProjectId() != null) {
+            permissionService.assertCanAccessProject(existing.getProjectId());
+        }
+        if (input.getProjectId() != null) {
+            permissionService.assertCanAccessProject(input.getProjectId());
+            JobProject targetProject = projectMapper.selectById(input.getProjectId());
+            if (targetProject == null || !Integer.valueOf(1).equals(targetProject.getFlag())) {
+                throw new BusinessException("目标项目不存在或已停用");
+            }
+            existing.setProjectId(input.getProjectId());
+        }
         if (input.getJobJson() != null && !input.getJobJson().isBlank()) {
             existing.setJobJson(jsonGeneratorService.validateAndFormatJson(input.getJobJson()));
         }
         if (input.getJobDesc() != null && !input.getJobDesc().isBlank()) {
             existing.setJobDesc(input.getJobDesc().trim());
-        }
-        if (input.getProjectId() != null) {
-            existing.setProjectId(input.getProjectId());
         }
         if (input.getJobCron() != null && !input.getJobCron().isBlank()) {
             existing.setJobCron(input.getJobCron());
@@ -142,11 +177,33 @@ public class JobInfoService {
         return existing;
     }
 
-    public JobInfo cloneJob(Integer id) {
-        JobInfo source = jobInfoMapper.selectById(id);
-        if (source == null) {
-            throw new BusinessException(404, "源任务不存在");
+    public int batchChangeProject(List<Integer> jobIds, Integer targetProjectId) {
+        if (jobIds == null || jobIds.isEmpty()) {
+            throw new BusinessException("请选择需要调整项目的任务");
         }
+        permissionService.assertCanAccessProject(targetProjectId);
+        JobProject target = projectMapper.selectById(targetProjectId);
+        if (target == null || !Integer.valueOf(1).equals(target.getFlag())) {
+            throw new BusinessException("目标项目不存在或已停用");
+        }
+        int updated = 0;
+        for (Integer id : jobIds) {
+            JobInfo job = jobInfoMapper.selectById(id);
+            if (job == null) continue;
+            if (job.getProjectId() != null) {
+                permissionService.assertCanAccessProject(job.getProjectId());
+            }
+            job.setProjectId(targetProjectId);
+            job.setUserId(SecurityUtils.currentUserId());
+            job.setUpdateTime(LocalDateTime.now());
+            jobInfoMapper.updateById(job);
+            updated++;
+        }
+        return updated;
+    }
+
+    public JobInfo cloneJob(Integer id) {
+        JobInfo source = getById(id);
         source.setId(null);
         source.setJobDesc(source.getJobDesc() + " (副本)");
         source.setLastHandleCode(0);
@@ -154,15 +211,19 @@ public class JobInfoService {
     }
 
     public void delete(Integer id) {
-        if (jobInfoMapper.selectById(id) == null) {
-            throw new BusinessException(404, "任务不存在");
-        }
-        jobInfoMapper.deleteById(id);
+        JobInfo existing = getById(id);
+        jobInfoMapper.deleteById(existing.getId());
     }
 
     public void batchDelete(List<Integer> ids) {
         if (ids == null || ids.isEmpty()) {
             throw new BusinessException("请选择需要删除的任务");
+        }
+        for (Integer id : ids) {
+            JobInfo job = jobInfoMapper.selectById(id);
+            if (job != null && job.getProjectId() != null) {
+                permissionService.assertCanAccessProject(job.getProjectId());
+            }
         }
         jobInfoMapper.deleteByIds(ids);
     }

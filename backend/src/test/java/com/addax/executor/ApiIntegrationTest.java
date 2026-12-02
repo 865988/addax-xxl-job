@@ -201,11 +201,11 @@ class ApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.deletedDbLogs").value(1));
 
-        // 9. RBAC verification: create regular user and assert 403 on /api/users
+        // 9. RBAC & Multi-Project Isolation verification: create regular user bound to projectId only
         mockMvc.perform(post("/api/users")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"dev_user\",\"password\":\"dev123456\",\"role\":\"ROLE_USER\"}"))
+                        .content(String.format("{\"username\":\"dev_user\",\"password\":\"dev123456\",\"role\":\"ROLE_USER\",\"permission\":\"%d\"}", projectId)))
                 .andExpect(status().isOk());
 
         MvcResult userLoginRes = mockMvc.perform(post("/api/auth/login")
@@ -219,6 +219,26 @@ class ApiIntegrationTest {
         mockMvc.perform(get("/api/users")
                         .header("Authorization", "Bearer " + userToken))
                 .andExpect(status().isForbidden());
+
+        // Regular user can only see jobs belonging to their assigned projectId
+        mockMvc.perform(get("/api/jobs")
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(3));
+
+        // Admin can reassign job project ownership via batch-project endpoint
+        mockMvc.perform(post("/api/jobs/batch-project")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(String.format("{\"jobIds\":[%d],\"projectId\":1}", jobId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.updated").value(1));
+
+        // After jobId moved to project 1, dev_user (bound only to projectId) now sees 2 jobs instead of 3
+        mockMvc.perform(get("/api/jobs")
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(2));
 
         // 10. Dashboard overview sanity check
         MvcResult dashRes = mockMvc.perform(get("/api/dashboard/overview")

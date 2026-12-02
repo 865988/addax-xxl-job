@@ -81,6 +81,18 @@ public class JobInfoController {
         return ApiResponse.ok();
     }
 
+    @PostMapping("/batch-project")
+    public ApiResponse<Map<String, Object>> batchChangeProject(@RequestBody Map<String, Object> body) {
+        Object idsObj = body.get("jobIds");
+        Object projObj = body.get("projectId");
+        List<Integer> jobIds = idsObj instanceof List<?> raw
+                ? raw.stream().map(o -> Integer.parseInt(String.valueOf(o))).toList()
+                : List.of();
+        Integer targetProjectId = projObj != null ? Integer.parseInt(String.valueOf(projObj)) : null;
+        int updated = jobInfoService.batchChangeProject(jobIds, targetProjectId);
+        return ApiResponse.ok(Map.of("updated", updated));
+    }
+
     @PostMapping("/validate-json")
     public ApiResponse<String> validateJson(@RequestBody Map<String, String> body) {
         return ApiResponse.ok(jsonGeneratorService.validateAndFormatJson(body.get("jobJson")));
@@ -93,6 +105,8 @@ public class JobInfoController {
     public ApiResponse<JobLog> manualRun(
             @PathVariable Integer id,
             @RequestBody(required = false) ManualRunRequest req) {
+        // Verify project-level permission before executing
+        jobInfoService.getById(id);
         String replaceParam = req != null ? req.getReplaceParam() : null;
         String jvmParam = req != null ? req.getJvmParam() : null;
         String source = "MANUAL:" + SecurityUtils.currentUsername();
