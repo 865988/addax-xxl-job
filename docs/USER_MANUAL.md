@@ -104,31 +104,34 @@ flowchart LR
 
 点击左侧 **单个构建**，按 4 步向导即可可视化生成任意 **Oracle / PostgreSQL / MySQL 两两组合（共 9 种组合）** 的 Addax `job_json`。
 
-### Step 1：配置 Reader（源端）
-1. 选择 **Reader 数据源**（仅 **Oracle / PostgreSQL** 显示 Schema 选项，**MySQL** 自动隐藏 Schema）；
-2. 选择读取模式：
-   - **表字段模式**：点击「探查」自动加载源 Schema、源表与字段列表（也支持直接手工输入表名并回车确认），可设置切分键 `splitPk`、自动主键切分 `autoPk`、`fetchSize`、`where` 过滤条件及 `preSql`；
-   - **自定义 `querySql` 模式**：直接编写复杂关联查询 SQL，系统会自动互斥省略 `table`/`column`/`where`。
-   - 当源库为 **Oracle** 时，后端会自动注入标准 `NLS_DATE_FORMAT` / `NLS_TIMESTAMP_FORMAT` / `TIME_ZONE` 会话语句，避免日期格式兼容问题。
+### Step 1：构建 Reader（源端）
+1. 选择 **数据库源**：有 Schema 的数据库（Oracle / PostgreSQL）可选 Schema，无 Schema 的数据库（MySQL）自动将 Schema **置灰禁用**；
+2. 选择 **数据库表名**：支持下拉选择、直接输入关键词搜索匹配与手工输入；选中表后下方自动展示 **表所有字段 Checkbox 网格**（支持全选、关键词筛选、手工补充字段）；
+3. 如需多表关联查询，可在 **SQL 语句** 框输入自定义 `querySql` 并点击 **解析字段** 自动提取输出列；
+4. 同时保留丰富的 Reader 参数配置：切分字段（`splitPk`）、`fetchSize`、自动主键切分（`autoPk`）、`where` 过滤条件及 `Reader preSql`。
 
-![单个构建 Step 1 - Reader 源端配置](images/07_single_build_step1.png)
+![单个构建 Step 1 - 构建 Reader](images/07_single_build_step1.png)
 
-### Step 2：配置 Writer（目标端）
-1. 选择 **Writer 数据源**、目标 Schema、目标表及目标字段（支持一键点击 **复用源字段**）；
-2. 选择写入模式 **`writeMode`**（按目标库自动联动并校验）：
-   - **Oracle Writer**：支持 `insert`、`update` 以及自定义主键更新 `update(col1,col2)`；
-   - **PostgreSQL Writer**：支持 `insert`、`update`、`update(col1,col2)`、`copy`；
-   - **MySQL Writer**：支持 `insert`、`replace`、`update`。
-3. 配置写入前清理语句 `preSql`（支持 Addax `@table` 占位符，如 `truncate table @table`）、写入后 `postSql` 以及 `batchSize`。
+### Step 2：构建 Writer（目标端）
+1. 选择目标 **数据库源**、**Schema**（无 Schema 数据库自动置灰）与 **数据库表名**（下拉搜索），下方展示 **目标表字段 Checkbox 网格**（支持全选、一键从源字段同步、手工补充）；
+2. 配置目标端参数：
+   - **写入模式 `writeMode`**（按目标库自动联动）：Oracle 支持 `insert` / `update` / `update(pk)`，PostgreSQL 支持 `insert` / `update` / `update(pk)` / `copy`，MySQL 支持 `insert` / `replace` / `update`；
+   - **前置 SQL（`preSql`）**、**后置 SQL（`postSql`）**、**批量提交行数（`batchSize`）**。
 
-![单个构建 Step 2 - Writer 目标端配置](images/08_single_build_step2.png)
+![单个构建 Step 2 - 构建 Writer](images/08_single_build_step2.png)
 
-### Step 3 & Step 4：引擎参数与 JSON 实时预览入库
-第 3 步选择所属项目、复用任务模板并微调通道数/限速/动态参数后，点击 **生成 Addax JSON 预览** 进入第 4 步：
-- 内置 **Monaco Editor** 提供完整的 JSON 语法高亮、一键格式化、复制与下载 `.json` 文件；
-- 确认无误后点击 **保存到 Job JSON 管理**，保存成功后可直接点击 **立即手动试运行** 验证任务可执行性。
+### Step 3：字段映射（按勾选顺序一一对应）
+- 上半区展示源端字段，下半区展示目标字段，**严格按照用户的勾选顺序（`#1, #2, #3...`）一一映射**；
+- 底部实时展示当前映射顺序预览（如 `#1 ORDER_ID → order_id`），支持 **同名自动匹配（忽略大小写）** 与 **清空重选**，源端与目标端勾选数量不一致时会自动预警。
 
-![单个构建 Step 4 - Addax JSON 预览与入库](images/09_single_build_step4_json.png)
+![单个构建 Step 3 - 按勾选顺序字段映射](images/08b_single_build_step3_mapping.png)
+
+### Step 4：构建 JSON 预览与保存
+- 省去繁琐的引擎参数与模板步骤，系统自动套用标准默认 `job.setting`（`channel: 3, byte: -1, errorLimit: { record: 0, percentage: 0.02 }`）生成完整的 Addax `job_json`；
+- 在内置 **Monaco Editor** 中可自由预览、修改、格式化、复制或下载 `.json`；
+- 在顶部选择所属项目与任务名称后点击 **保存任务**，保存成功即可一键 **立即手动试运行** 验证正确性。
+
+![单个构建 Step 4 - 构建与保存](images/09_single_build_step4_json.png)
 
 ---
 

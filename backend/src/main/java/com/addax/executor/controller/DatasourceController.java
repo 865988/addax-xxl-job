@@ -92,4 +92,11 @@ public class DatasourceController {
             @RequestParam String table) {
         return ApiResponse.ok(datasourceService.listColumns(id, schema, table));
     }
+
+    @PostMapping("/{id}/parse-sql-columns")
+    public ApiResponse<List<ColumnMetaDto>> parseSqlColumns(
+            @PathVariable Long id,
+            @RequestBody java.util.Map<String, String> body) {
+        return ApiResponse.ok(datasourceService.parseSqlColumns(id, body.get("querySql")));
+    }
 }

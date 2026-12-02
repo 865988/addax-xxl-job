@@ -337,6 +337,88 @@ public class DatasourceService {
         }
     }
 
+    /**
+     * Parses output columns for a custom querySql.
+     * Prefers live JDBC PreparedStatement metadata, with a safe SQL SELECT-clause fallback when offline.
+     */
+    public List<ColumnMetaDto> parseSqlColumns(Long datasourceId, String querySql) {
+        if (querySql == null || querySql.isBlank()) {
+            throw new BusinessException("SQL 语句不能为空");
+        }
+        JobJdbcDatasource ds = getByIdRaw(datasourceId);
+        String plainPwd = aesCryptoUtil.decrypt(ds.getJdbcPassword());
+        try (Connection conn = openJdbcConnection(ds.getJdbcUrl(), ds.getJdbcDriverClass(), ds.getJdbcUsername(), plainPwd);
+             var ps = conn.prepareStatement(querySql.trim())) {
+            ps.setMaxRows(1);
+            var rsMeta = ps.getMetaData();
+            if (rsMeta != null && rsMeta.getColumnCount() > 0) {
+                List<ColumnMetaDto> result = new ArrayList<>();
+                for (int i = 1; i <= rsMeta.getColumnCount(); i++) {
+                    String label = rsMeta.getColumnLabel(i);
+                    String name = (label != null && !label.isBlank()) ? label : rsMeta.getColumnName(i);
+                    result.add(ColumnMetaDto.builder()
+                            .name(name)
+                            .typeName(rsMeta.getColumnTypeName(i))
+                            .columnSize(rsMeta.getColumnDisplaySize(i))
+                            .nullable(rsMeta.isNullable(i) != java.sql.ResultSetMetaData.columnNoNulls)
+                            .primaryKey(false)
+                            .build());
+                }
+                return result;
+            }
+        } catch (Exception e) {
+            log.debug("JDBC metadata parse failed for querySql, falling back to static SQL parser: {}", e.getMessage());
+        }
+        return parseSelectColumnsFallback(querySql);
+    }
+
+    private List<ColumnMetaDto> parseSelectColumnsFallback(String sql) {
+        String cleaned = sql.replaceAll("\\s+", " ").trim();
+        var matcher = java.util.regex.Pattern.compile("(?i)^select\\s+(?:distinct\\s+)?(.+?)\\s+from\\s+").matcher(cleaned);
+        if (!matcher.find()) {
+            throw new BusinessException("无法解析 SQL 字段，请检查 SELECT ... FROM 语法或确认数据源连通性");
+        }
+        String selectClause = matcher.group(1);
+        List<String> parts = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        int depth = 0;
+        for (char ch : selectClause.toCharArray()) {
+            if (ch == '(') depth++;
+            else if (ch == ')') depth = Math.max(0, depth - 1);
+            if (ch == ',' && depth == 0) {
+                parts.add(current.toString().trim());
+                current.setLength(0);
+            } else {
+                current.append(ch);
+            }
+        }
+        if (!current.isEmpty()) {
+            parts.add(current.toString().trim());
+        }
+        List<ColumnMetaDto> cols = new ArrayList<>();
+        for (String expr : parts) {
+            if (expr.isBlank() || "*".equals(expr) || expr.endsWith(".*")) {
+                continue;
+            }
+            String colName = expr;
+            var asMatcher = java.util.regex.Pattern.compile("(?i)\\s+as\\s+([`\"\\[]?[\\w$]+[`\"\\]]?)$").matcher(expr);
+            if (asMatcher.find()) {
+                colName = asMatcher.group(1);
+            } else {
+                String[] tokens = expr.split("\\s+");
+                colName = tokens[tokens.length - 1];
+            }
+            if (colName.contains(".")) {
+                colName = colName.substring(colName.lastIndexOf('.') + 1);
+            }
+            colName = colName.replaceAll("[`\"\\[\\]]", "").trim();
+            if (!colName.isBlank()) {
+                cols.add(ColumnMetaDto.builder().name(colName).typeName("SQL_COL").nullable(true).primaryKey(false).build());
+            }
+        }
+        return cols;
+    }
+
     private Connection openJdbcConnection(String jdbcUrl, String driverClass, String username, String password) throws Exception {
         if (driverClass != null && !driverClass.isBlank()) {
             Class.forName(driverClass);

@@ -45,8 +45,12 @@
                 <el-button :loading="fetchingTables" @click="fetchSourceTables">探查源表</el-button>
               </div>
             </el-form-item>
-            <el-form-item v-if="readerHasSchema" label="源 Schema（可选）" class="!mb-0">
-              <el-input v-model="form.readerSchema" placeholder="例如：public / ERP" />
+            <el-form-item label="源 Schema" class="!mb-0">
+              <el-input
+                v-model="form.readerSchema"
+                :disabled="!readerHasSchema"
+                :placeholder="readerHasSchema ? '可选，例如：public / ERP' : '当前数据库无 Schema'"
+              />
             </el-form-item>
           </div>
 
@@ -63,9 +67,13 @@
                 />
               </el-select>
             </el-form-item>
-            <div :class="['grid gap-3', writerHasSchema ? 'grid-cols-2' : 'grid-cols-1']">
-              <el-form-item v-if="writerHasSchema" label="目标 Schema（可选）" class="!mb-0">
-                <el-input v-model="form.writerSchema" placeholder="例如：ods" />
+            <div class="grid grid-cols-2 gap-3">
+              <el-form-item label="目标 Schema" class="!mb-0">
+                <el-input
+                  v-model="form.writerSchema"
+                  :disabled="!writerHasSchema"
+                  :placeholder="writerHasSchema ? '可选，例如：ods' : '当前数据库无 Schema'"
+                />
               </el-form-item>
               <el-form-item label="写入模式 (writeMode)" class="!mb-0">
                 <el-select v-model="form.writeMode" filterable allow-create default-first-option class="w-full">

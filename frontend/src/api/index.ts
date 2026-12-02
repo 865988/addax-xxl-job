@@ -33,7 +33,9 @@ export const datasourceApi = {
   tables: (id: number, schema?: string) =>
     request.get<any, ApiResponse<string[]>>(`/datasources/${id}/tables`, { params: { schema } }),
   columns: (id: number, schema: string | undefined, table: string) =>
-    request.get<any, ApiResponse<any[]>>(`/datasources/${id}/columns`, { params: { schema, table } })
+    request.get<any, ApiResponse<any[]>>(`/datasources/${id}/columns`, { params: { schema, table } }),
+  parseSqlColumns: (id: number, querySql: string) =>
+    request.post<any, ApiResponse<any[]>>(`/datasources/${id}/parse-sql-columns`, { querySql })
 }
 
 export const templateApi = {
